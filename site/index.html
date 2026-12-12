@@ -7,7 +7,7 @@
 <meta name="description" content="Explore how median income and housing costs have changed in Canadian cities.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body class="explore">
 <header class="topbar">
@@ -43,6 +43,16 @@
           <select id="housing-measure" aria-label="Housing measure"></select>
           <select id="housing-sub" aria-label="Housing type"></select>
         </div>
+        <div id="mortgage" class="group mortgage" hidden>
+          <span class="group-name">Mortgage</span>
+          <select id="mort" aria-label="Mortgage view">
+            <option value="">Off</option>
+            <option value="total">Total cost</option>
+            <option value="pay">Monthly payment</option>
+          </select>
+          <label class="num"><input id="down" type="number" min="5" max="100" step="1" value="20" aria-label="Down payment, percent"> % down</label>
+          <select id="term" aria-label="Mortgage type"></select>
+        </div>
         <div class="base-row">
           <label for="base">Since <strong id="base-label"></strong></label>
           <input id="base" type="range" min="0" max="0" step="1" value="0">
@@ -67,9 +77,11 @@
             <label class="check"><input id="cpp" type="checkbox"> <span id="cpp-text">CPP</span></label>
             <label class="check"><input id="ei" type="checkbox"> <span id="ei-text">EI</span></label>
           </div>
+          <div id="chart-title" class="chart-title" aria-hidden="true"></div>
           <div id="chart" class="chart" tabindex="0" role="img"></div>
           <div id="tooltip" class="tooltip" hidden></div>
         </div>
+        <p id="chart-note" class="chart-note" hidden></p>
         <div class="chart-foot">
           <button id="table-toggle" class="ghost small" type="button" aria-expanded="false">Show table</button>
           <a href="methodology.html">About this data</a>
@@ -84,6 +96,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

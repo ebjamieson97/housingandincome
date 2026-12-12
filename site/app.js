@@ -54,6 +54,8 @@ const state = {
   housing: "rent_median",
   sub: "2br",
   base: null,
+  // "": the price itself; "total": price plus all mortgage interest; "pay": the monthly payment at purchase
+  mort: "", down: 20, term: "f5",
   tax: false, cpp: false, ei: false, // subtract income tax, CPP/QPP, EI from employment income
   // "ratio": housing cost relative to income; "index": both series indexed to the base year;
   // "tax": income tax as a share of median employment income
@@ -119,7 +121,15 @@ function incomeSeries() {
   return net;
 }
 function housingSeries() {
-  return toMap((DATA.housing.series[state.city] || {})[`${state.housing}|${state.sub}`]);
+  const m = toMap((DATA.housing.series[state.city] || {})[`${state.housing}|${state.sub}`]);
+  if (!mortMode()) return m;
+  const out = new Map();
+  for (const [y, o] of m) {
+    if (!DATA.mortgage.rules[y]) continue;
+    const mo = mortgage(y, o.v);
+    out.set(y, payOn() ? { ...mo, v: mo.payment, proj: false, q: o.q } : { ...mo, q: o.q });
+  }
+  return out;
 }
 function incomeName() {
   const who = [];
@@ -130,8 +140,61 @@ function incomeName() {
 function housingName() {
   const m = measureById(state.housing);
   const sub = m.subs.find((s) => s.id === state.sub);
-  return `${m.label}, ${sub.label.toLowerCase()}`;
+  return `${m.label}, ${sub.label.toLowerCase()}${payOn() ? ", monthly mortgage payment" : mortOn() ? ", with mortgage interest" : ""}`;
 }
+// ---------- mortgage ----------
+// Total cost of buying with a mortgage: down payment plus every payment over the amortization.
+// Rates, insurance premiums and down-payment rules come from data/mortgage/ in the repository.
+const AMORT_YEARS = 25;
+const TERMS = {
+  f5: { years: 5, label: "5-year fixed" },
+  f3: { years: 3, label: "3-year fixed" },
+  f1: { years: 1, label: "1-year fixed" },
+  var: { years: 1, label: "Variable" },
+};
+function mortMode() { return measureById(state.housing).kind === "price" ? state.mort : ""; }
+function mortOn() { return mortMode() === "total"; }
+function payOn() { return mortMode() === "pay"; }
+// Rent and mortgage payments are monthly and shown as a share of income; prices as a multiple of it.
+function monthly() { return measureById(state.housing).kind === "rent" || payOn(); }
+// Smallest down payment allowed that year, as a share of the price.
+function minDown(year, price) {
+  const r = DATA.mortgage.rules[year];
+  if (r.max_insurable_price && price >= r.max_insurable_price) return r.uninsured_min_down_pct / 100;
+  const tier = r.second_tier_price ?? Infinity;
+  return (Math.min(price, tier) * r.min_down_pct + Math.max(0, price - tier) * (r.second_tier_pct ?? 0)) / 100 / price;
+}
+function mortgage(year, price) {
+  const M = DATA.mortgage, rule = M.rules[year];
+  const down = Math.min(1, Math.max(state.down / 100, minDown(year, price)));
+  const loan = price * (1 - down);
+  const insured = down < rule.uninsured_min_down_pct / 100 - 1e-9;
+  let premium = 0;
+  if (insured) {
+    const ltv = (1 - down) * 100;
+    const bands = M.premiums[year];
+    premium = loan * (bands.find(([max]) => ltv <= max + 1e-9) || bands[bands.length - 1])[1] / 100;
+  }
+  const rates = M.rates[insured ? "insured" : "uninsured"][state.term];
+  const step = TERMS[state.term].years;
+  let balance = loan + premium, paid = 0, projected = false, rate = null, first = 0;
+  for (let t = 0; t < AMORT_YEARS && balance > 0; t += step) {
+    if (year + t > M.last_year) projected = true; // no rate published yet: hold the latest one
+    const r = rates[Math.min(year + t, M.last_year)];
+    if (rate == null) rate = r;
+    // Fixed rates compound twice a year in Canada; variable rates monthly.
+    const i = state.term === "var" ? r / 1200 : Math.pow(1 + r / 200, 1 / 6) - 1;
+    const left = (AMORT_YEARS - t) * 12, months = Math.min(step, AMORT_YEARS - t) * 12;
+    const payment = balance * i / (1 - Math.pow(1 + i, -left));
+    const growth = Math.pow(1 + i, months);
+    if (!t) first = payment;
+    paid += payment * months;
+    balance = balance * growth - payment * (growth - 1) / i;
+  }
+  return { v: price * down + paid, price, down, minDown: down > state.down / 100 + 1e-9, premium,
+           interest: paid - loan - premium, rate, proj: projected, payment: first };
+}
+
 
 // ---------- URL state ----------
 function writeHash() {
@@ -141,6 +204,7 @@ function writeHash() {
     housing: state.housing, sub: state.sub, base: state.base ?? "", view: state.view,
   });
   for (const k of DEDUCTIONS) if (state[k]) p.set(k, "1");
+  if (state.mort) { p.set("mort", state.mort); p.set("down", state.down); p.set("term", state.term); }
   history.replaceState(null, "", "#" + p.toString());
 }
 function readHash() {
@@ -153,6 +217,9 @@ function readHash() {
   if (p.get("sub")) state.sub = p.get("sub");
   if (p.get("base")) state.base = Number(p.get("base"));
   for (const k of DEDUCTIONS) state[k] = p.get(k) === "1";
+  state.mort = { 1: "total", total: "total", pay: "pay" }[p.get("mort")] || "";
+  if (Number(p.get("down")) >= 5 && Number(p.get("down")) <= 100) state.down = Number(p.get("down"));
+  if (TERMS[p.get("term")]) state.term = p.get("term");
   if (["index", "ratio", "tax"].includes(p.get("view"))) state.view = p.get("view");
 }
 
@@ -225,6 +292,13 @@ function initControls() {
     render();
   });
   $("housing-sub").addEventListener("change", (e) => { state.sub = e.target.value; render(); });
+  for (const [id, t] of Object.entries(TERMS)) option($("term"), id, t.label);
+  $("mort").addEventListener("change", (e) => { state.mort = e.target.value; render(); });
+  $("term").addEventListener("change", (e) => { state.term = e.target.value; render(); });
+  $("down").addEventListener("change", (e) => {
+    state.down = Math.min(100, Math.max(5, Number(e.target.value) || 20));
+    render();
+  });
   $("base").addEventListener("input", (e) => {
     state.base = Number(e.target.dataset.years.split(",")[Number(e.target.value)]);
     render();
@@ -235,7 +309,7 @@ function initControls() {
   }
   let resizeTimer = null;
   new ResizeObserver(() => {
-    const w = Math.max(300, Math.floor($("chart").clientWidth));
+    const w = Math.max(240, Math.floor($("chart").clientWidth));
     if (!state.city || !$("chart").clientWidth || w === drawnWidth) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => drawChart(lastChart), 60);
@@ -290,6 +364,11 @@ function syncControls() {
   }
   if (![...sub.options].some((o) => o.value === state.sub)) state.sub = sub.options[0]?.value ?? m.default_sub;
   sub.value = state.sub;
+  $("mortgage").hidden = m.kind !== "price";
+  $("mort").value = state.mort;
+  $("down").value = state.down;
+  $("term").value = state.term;
+  $("down").disabled = $("term").disabled = !state.mort;
 }
 
 // ---------- render ----------
@@ -341,11 +420,11 @@ function render() {
   const incBase = inc.get(b).v;
   const houBase = hou.get(b).v;
   const toIdx = (m, bv) => [...m.entries()].filter(([y]) => y >= b).sort((x, y) => x[0] - y[0])
-    .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100 }));
+    .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100, proj: o.proj, m: o }));
   const incPts = toIdx(inc, incBase);
   const houPts = toIdx(hou, houBase);
   const ratioPts = common.filter((y) => y >= b).map((y) => ({
-    year: y, y: ratioOf(hou.get(y).v, inc.get(y).v), inc: inc.get(y), hou: hou.get(y),
+    year: y, y: ratioOf(hou.get(y).v, inc.get(y).v), inc: inc.get(y), hou: hou.get(y), proj: hou.get(y).proj,
   }));
 
   // Tiles compare the base year with the latest year both series share.
@@ -359,12 +438,17 @@ function render() {
     tiles.append(
       tile(incomeShort(), "var(--series-1)", fmtPct((incLast / incBase - 1) * 100), `${fmtMoney(incBase)} → ${fmtMoney(incLast)}`),
       tile(shortHousing(), "var(--series-2)", fmtPct((houLast / houBase - 1) * 100), `${fmtMoney(houBase)} → ${fmtMoney(houLast)}`),
-      tile(m.kind === "rent" ? "Yearly rent ÷ income" : "Price ÷ yearly income", "var(--city)",
+      tile(m.kind === "rent" ? "Yearly rent ÷ income" : payOn() ? "Yearly payments ÷ income"
+        : (mortOn() ? "Total cost" : "Price") + " ÷ yearly income", "var(--city)",
         `${fmtRatio(ratioOf(houBase, incBase))} → ${fmtRatio(ratioOf(houLast, incLast))}`, `${b} → ${last}`),
     );
   }
 
-  $("view-ratio").textContent = m.kind === "rent" ? "Rent ÷ income" : "Price ÷ income";
+  $("view-ratio").textContent = ratioShort();
+  const firstProj = mortOn() ? common.find((y) => y >= b && hou.get(y).proj) : undefined;
+  $("chart-note").hidden = firstProj === undefined || state.view === "tax";
+  $("chart-note").textContent = firstProj === undefined ? "" :
+    `Dashed from ${firstProj}: those mortgages run past ${DATA.mortgage.last_year}, so later renewals use ${DATA.mortgage.last_year} rates.`;
   $("view-index").textContent = `Growth since ${b}`;
   for (const v of ["ratio", "index", "tax"]) $("view-" + v).setAttribute("aria-pressed", String(state.view === v));
   // Income tax (plus CPP and EI if ticked) as a share of the median, for every year the tax tables cover
@@ -379,21 +463,25 @@ function render() {
   drawTable(incPts, houPts, ratioPts, taxPts);
 }
 
-// Housing cost relative to income: yearly rent as a % of yearly income, or price as a multiple of yearly income.
+// Housing cost relative to income: a year of rent or mortgage payments as a % of yearly income,
+// or the price as a multiple of yearly income.
 function ratioOf(housing, income) {
-  return measureById(state.housing).kind === "rent" ? (housing * 12) / income * 100 : housing / income;
+  return monthly() ? (housing * 12) / income * 100 : housing / income;
+}
+function ratioShort() {
+  return (measureById(state.housing).kind === "rent" ? "Rent" : payOn() ? "Payment" : mortOn() ? "Cost" : "Price") + " ÷ income";
 }
 const fmtTaxPct = (v) => v.toFixed(1) + "%";
 // What the "Income tax as % of income" view counts: income tax always, CPP and EI if ticked.
 function taxParts() { return DEDUCTIONS.filter((k) => k === "tax" || state[k]); }
 function taxPartsLabel() { return taxParts().map((k) => (k === "tax" ? "Income tax" : deductionName(k))).join(" + "); }
 function fmtRatio(v) {
-  return measureById(state.housing).kind === "rent" ? Math.round(v) + "%" : v.toFixed(1) + "×";
+  return monthly() ? Math.round(v) + "%" : v.toFixed(1) + "×";
 }
 
 function shortHousing() {
   const m = measureById(state.housing);
-  return m.kind === "rent" ? "Rent" : m.freq === "census" ? "Home value" : "New-home price";
+  return m.kind === "rent" ? "Rent" : payOn() ? "Monthly payment" : mortOn() ? "Total cost" : m.freq === "census" ? "Home value" : "New-home price";
 }
 function tile(label, color, value, sub) {
   const t = document.createElement("div");
@@ -438,10 +526,12 @@ function drawChart(d) {
   host.replaceChildren();
   hideTip();
   // Draw at the element's real width so text stays at its true size. CSS caps the SVG at the container's width.
-  const W = Math.max(300, Math.floor(host.clientWidth) || 520);
+  const W = Math.max(240, Math.floor(host.clientWidth) || 520);
   // Shorter on short screens, so the chart fits without scrolling where it can.
   const H = Math.round(Math.max(220, Math.min(400, W * 0.56, window.innerHeight - 490)));
-  const M = { t: 34, r: 112, b: 30, l: 48 };
+  // The end label is a bare number when there is one line, a name and a number when there are two.
+  const M = { t: 14, r: state.view === "index" ? 112 : 78, b: 30, l: 48 };
+  $("chart-title").textContent = "";
   drawnWidth = W;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true" });
   host.appendChild(svg);
@@ -457,11 +547,13 @@ function drawChart(d) {
   const series = taxView
     ? [{ name: `${taxPartsLabel()} as a share of median employment income`, short: "", pts: d.taxPts, color: "var(--city)" }]
     : ratio
-    ? [{ name: rent ? "Yearly rent as a share of yearly income" : "Home price as a multiple of yearly income",
+    ? [{ name: rent ? "Yearly rent as a share of yearly income"
+           : payOn() ? "A year of mortgage payments as a share of yearly income"
+           : (mortOn() ? "Total cost with mortgage" : "Home price") + " as a multiple of yearly income",
          short: "", pts: d.ratioPts, color: "var(--city)" }]
     : [
         { name: incomeName(), short: !deductOn().length ? "Income" : deductOn().join() === "tax" ? "After tax" : "Net", pts: d.incPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-1)" },
-        { name: housingName(), short: rent ? "Rent" : "Price", pts: d.houPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-2)" },
+        { name: housingName(), short: rent ? "Rent" : payOn() ? "Payment" : mortOn() ? "Cost" : "Price", pts: d.houPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-2)" },
       ];
   const fmtY = taxView ? fmtTaxPct : ratio ? fmtRatio : fmtIdx;
   if (taxView && !d.taxPts.length) {
@@ -484,11 +576,13 @@ function drawChart(d) {
   for (const t of ticksY) {
     grid.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), class: t === baseLine ? "base" : "" }));
     svg.appendChild(el("text", { x: M.l - 6, y: Y(t) + 4, "text-anchor": "end", class: "tick" },
-      taxView ? t + "%" : ratio ? (rent ? t + "%" : t + "×") : String(t)));
+      taxView ? t + "%" : ratio ? (monthly() ? t + "%" : t + "×") : String(t)));
   }
   svg.insertBefore(grid, svg.firstChild);
   const span = x1 - x0;
-  const stepX = span <= 6 ? 1 : span <= 12 ? 2 : span <= 30 ? 5 : 10;
+  // Year labels: a round step, wide enough apart that they never touch on a narrow chart.
+  const stepX = Math.max(span <= 6 ? 1 : span <= 12 ? 2 : span <= 30 ? 5 : 10,
+    [1, 2, 5, 10, 20].find((s) => (s / span) * (W - M.l - M.r) >= 44) || 50);
   for (let yr = Math.ceil(x0 / stepX) * stepX; yr <= x1; yr += stepX) {
     if (yr !== x0 && X(yr) - X(x0) < 38) continue; // too close to the starting-year label
     svg.appendChild(el("text", { x: X(yr), y: H - 8, "text-anchor": "middle", class: "tick" }, String(yr)));
@@ -496,8 +590,7 @@ function drawChart(d) {
   if (Math.ceil(x0 / stepX) * stepX !== x0) {
     svg.appendChild(el("text", { x: X(x0), y: H - 8, "text-anchor": "middle", class: "tick" }, String(x0)));
   }
-  svg.appendChild(el("text", { x: 2, y: 13, class: "axis-title" },
-    ratio ? series[0].name : `Index, ${d.base} = 100`));
+  $("chart-title").textContent = ratio ? series[0].name : `Index, ${d.base} = 100`;
 
   const ends = [];
   for (const s of series) {
@@ -508,7 +601,14 @@ function drawChart(d) {
       const f = s.pts[0], l = s.pts[s.pts.length - 1];
       svg.appendChild(el("path", { d: `${path}L${X(l.year).toFixed(1)},${Y(0)}L${X(f.year).toFixed(1)},${Y(0)}Z`, class: "area", fill: s.color }));
     }
-    svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
+    // Solid where the whole mortgage is known; dashed where later renewals rest on an assumed rate.
+    const cut = s.pts.findIndex((p) => p.proj);
+    const seg = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
+    if (cut < 0) svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
+    else {
+      if (cut > 1) svg.appendChild(el("path", { d: seg(s.pts.slice(0, cut)), class: "line", stroke: s.color }));
+      svg.appendChild(el("path", { d: seg(s.pts.slice(Math.max(0, cut - 1))), class: "line projected", stroke: s.color }));
+    }
     if (d.freqCensus || s.pts.length <= 12) {
       for (const p of s.pts.slice(0, -1)) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.y), r: 5, fill: s.color, class: "dot" }));
     }
@@ -542,20 +642,23 @@ function drawChart(d) {
     ". Use left and right arrow keys to read values; a table is available below.");
 
   chartCtx = { svg, X, years, series, cross, ratio, taxView, fmtY, idx: null };
-  overlay.addEventListener("pointermove", (ev) => {
+  const point = (ev) => {
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
     const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
     let best = 0;
     years.forEach((yr, i) => { if (Math.abs(X(yr) - loc.x) < Math.abs(X(years[best]) - loc.x)) best = i; });
     showTip(best);
-  });
-  overlay.addEventListener("pointerleave", hideTip);
+  };
+  overlay.addEventListener("pointerdown", point); // a tap shows the year under the finger
+  overlay.addEventListener("pointermove", point);
+  // A mouse leaving hides the readout. After a touch it stays until a tap outside the chart.
+  overlay.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hideTip(); });
 }
 
 function tipRow(color, value, label) {
   const row = document.createElement("div");
-  row.className = "row";
+  row.className = color === "transparent" ? "row sub" : "row";
   const key = document.createElement("i");
   key.style.background = color;
   const val = document.createElement("strong");
@@ -590,22 +693,47 @@ function showTip(i) {
     }
   } else if (c.ratio) {
     const p = c.series[0].pts.find((q) => q.year === yr);
-    tip.appendChild(tipRow("var(--city)", fmtRatio(p.y), measureById(state.housing).kind === "rent" ? "of income on rent" : "× yearly income"));
+    tip.appendChild(tipRow("var(--city)", fmtRatio(p.y), payOn() ? "of income on payments" : monthly() ? "of income on rent" : "yearly income"));
     tip.appendChild(tipRow("var(--series-2)", fmtMoney(p.hou.v), shortHousing() + grade(p.hou.q)));
+    mortgageRows(tip, p.hou);
     tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + grade(p.inc.q)));
   } else {
     for (const s of c.series) {
       const p = s.pts.find((q) => q.year === yr);
       tip.appendChild(tipRow(s.color, p ? fmtMoney(p.value) : "–",
         p ? `${s.short} · index ${fmtIdx(p.idx)}${grade(p.q)}` : `${s.short} · no data`));
+      if (p?.m) mortgageRows(tip, p.m);
     }
   }
   tip.hidden = false;
   const host = $("chart");
-  let left = host.offsetLeft + c.X(yr) + 12;
-  if (left + tip.offsetWidth > host.offsetLeft + host.clientWidth) left = host.offsetLeft + c.X(yr) - tip.offsetWidth - 12;
+  tip.classList.remove("wide");
+  tip.style.right = "";
+  tip.style.left = "0px"; // measure at full width
+  const x = host.offsetLeft + c.X(yr), lo = host.offsetLeft, hi = lo + host.clientWidth - tip.offsetWidth;
+  let left = x + 12, top = host.offsetTop + 8;
+  if (left > hi) left = x - tip.offsetWidth - 12;
+  if (left < lo || matchMedia("(max-width: 520px)").matches) {
+    // Phones, or no room beside the crosshair: a full-width strip that ends where the plot begins,
+    // over the controls above it, so neither the lines nor a finger on the chart hide it.
+    tip.classList.add("wide");
+    tip.style.left = tip.style.right = lo + "px"; // set before measuring the height
+    left = lo;
+    top = host.offsetTop + 8 - tip.offsetHeight;
+  }
   tip.style.left = left + "px";
-  tip.style.top = (host.offsetTop + 30) + "px";
+  tip.style.top = top + "px";
+}
+// What the total cost is made of, for the tooltip.
+function mortgageRows(tip, o) {
+  if (o.price === undefined) return;
+  const none = "transparent";
+  tip.appendChild(tipRow(none, fmtMoney(o.price), "price"));
+  if (payOn()) tip.appendChild(tipRow(none, o.rate.toFixed(2) + "%", "rate that year"));
+  else tip.appendChild(tipRow(none, fmtMoney(o.interest), `interest · ${o.rate.toFixed(2)}% at purchase`));
+  if (o.premium) tip.appendChild(tipRow(none, fmtMoney(o.premium), "mortgage insurance"));
+  tip.appendChild(tipRow(none, Math.round(o.down * 100) + "%", o.minDown ? "down · the minimum that year" : "down"));
+  if (o.proj && !payOn()) tip.appendChild(tipRow(none, "", "later renewals assumed"));
 }
 function hideTip() {
   if (chartCtx) chartCtx.cross.setAttribute("visibility", "hidden");
@@ -620,8 +748,7 @@ function drawTable(incPts, houPts, ratioPts, taxPts) {
   const rm = new Map(ratioPts.map((p) => [p.year, p]));
   const t = document.createElement("table");
   const head = t.createTHead().insertRow();
-  const rent = measureById(state.housing).kind === "rent";
-  for (const h of ["Year", incomeShort(), "Index", "Grade", shortHousing(), "Index", "Grade", rent ? "Rent ÷ income" : "Price ÷ income", ...(taxPts.length ? [taxPartsLabel() + " ÷ income"] : [])]) {
+  for (const h of ["Year", incomeShort(), "Index", "Grade", shortHousing(), "Index", "Grade", ratioShort(), ...(taxPts.length ? [taxPartsLabel() + " ÷ income"] : [])]) {
     const th = document.createElement("th");
     th.textContent = h;
     head.appendChild(th);
@@ -655,6 +782,7 @@ async function boot() {
     } else if (e.key === "Escape") hideTip();
   });
   $("chart").addEventListener("blur", hideTip);
+  document.addEventListener("pointerdown", (e) => { if (!$("chart").contains(e.target)) hideTip(); });
   render();
 }
 boot().catch((err) => {

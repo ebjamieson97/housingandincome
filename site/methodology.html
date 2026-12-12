@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data &amp; methods · Income vs. Housing</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header class="topbar">
@@ -44,6 +44,7 @@
     <tr><td>Average condo rent, by bedrooms</td><td style="text-align:left">CMHC Secondary Rental Market Survey</td><td>2007–2026</td></tr>
     <tr><td>Median price of new homes</td><td style="text-align:left">CMHC Market Absorption Survey</td><td>1990–2022</td></tr>
     <tr><td>Median home value, by dwelling type</td><td style="text-align:left">Census of Population, via CMHC</td><td>2006, 2011, 2016, 2021</td></tr>
+    <tr><td>Mortgage rates</td><td style="text-align:left">Statistics Canada, Tables 10-10-0145-01, 34-10-0145-01 and 10-10-0006-01</td><td>1975–2025</td></tr>
     <tr><td>Consumer Price Index, all items, Canada</td><td style="text-align:left">Statistics Canada, Table 18-10-0005-01</td><td>1976–2024</td></tr>
   </tbody>
 </table>
@@ -143,6 +144,25 @@
 <p>The tax tables, their sources and the checks against published figures are in the repository's
   <a href="https://github.com/ebjamieson97/housingandincome/tree/main/data/tax"><code>data/tax</code></a> folder.</p>
 
+<h2>Total cost with a mortgage</h2>
+<p>With a home price selected, the <strong>Mortgage</strong> menu's <strong>Total cost</strong> option replaces the
+  price with the total cost of buying that home with a mortgage: the down payment plus every payment over 25 years.</p>
+<ul>
+  <li>The buyer puts down the percentage entered, or the legal minimum that year if it is higher (10% before 1992;
+    20% for homes of $1 million or more from 2013; 10% on the part above $500,000 from 2016).</li>
+  <li>With a small down payment, the CMHC mortgage insurance premium of that year is added to the loan.</li>
+  <li>The mortgage renews at the end of each term at that year's rate. A variable rate is reset once a year.</li>
+  <li>From 2013 the rates are the average actually charged on new mortgages. Earlier years use lenders' published
+    rates, which run higher than what many borrowers paid, so those costs are somewhat overstated.</li>
+  <li>Mortgages still running after the latest year of rate data renew at that year's rate. The chart draws those
+    years as a dashed line.</li>
+  <li>The total is divided by income in the year of purchase. Closing costs and land transfer tax are left out.</li>
+</ul>
+<p>The <strong>Monthly payment</strong> option shows instead the monthly payment in the year of purchase, at that
+  year's rate, and a year of those payments as a share of that year's income.</p>
+<p>The rates, premiums, rules and their sources are in the repository's
+  <a href="https://github.com/ebjamieson97/housingandincome/tree/main/data/mortgage"><code>data/mortgage</code></a> folder.</p>
+
 <h2>Notes on the housing measures</h2>
 <ul>
   <li><strong>Median and average rent</strong> cover purpose-built rental buildings with three or more units, measured
@@ -161,7 +181,7 @@
 <p>No open source publishes yearly median resale prices for these cities, so the explorer does not show them.</p>
 
 <h2>Licences</h2>
-<p class="fine">Adapted from Statistics Canada, Tables 11-10-0239-01, 11-10-0159-01, 11-10-0031-01 and 18-10-0005-01,
+<p class="fine">Adapted from Statistics Canada, Tables 11-10-0239-01, 11-10-0159-01, 11-10-0031-01, 10-10-0145-01, 34-10-0145-01, 10-10-0006-01 and 18-10-0005-01,
   under the Statistics Canada Open Licence. This does not constitute an endorsement by Statistics Canada of this
   product. Adapted from Canada Mortgage and Housing Corporation (CMHC), Housing Market Information Portal. This does
   not constitute an endorsement by CMHC of this product. Province outlines: Natural Earth (public domain).

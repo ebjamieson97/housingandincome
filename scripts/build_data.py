@@ -20,7 +20,7 @@ import json
 import re
 from datetime import date
 
-from common import CITIES, PROCESSED, RAW, SITE
+from common import CITIES, PROCESSED, RAW, ROOT, SITE
 from fetch_cmhc import ABSORBED_YEARS, slug
 from tax_model import TaxModel
 
@@ -210,6 +210,50 @@ def build_housing():
     return rows
 
 
+def build_mortgage():
+    """Mortgage rates, insurance premiums and down-payment rules by year, from data/mortgage/ (see its README)."""
+    folder = ROOT / "data" / "mortgage"
+
+    def table(name):
+        return list(csv.DictReader((folder / name).open(encoding="utf-8")))
+
+    # Rate used for each term: the average rate on new lending where it is published (2013 on, by insured or not),
+    # and lenders' published rates before that.
+    before = {"f5": "cmhc_5y", "f3": "posted_3y", "f1": "posted_1y", "var": "prime"}
+    new = {"f5": "fixed_5y_plus", "f3": "fixed_3_to_5y", "f1": "fixed_1_to_3y", "var": "variable"}
+    rates = {kind: {term: {} for term in before} for kind in ("insured", "uninsured")}
+    last_year = None
+    for r in table("rates.csv"):
+        year = int(r["year"])
+        for kind in rates:
+            for term in before:
+                value = r[f"new_{kind}_{new[term]}"] or (r[before[term]] if year < 2013 else "")
+                if value:
+                    rates[kind][term][year] = round(float(value), 3)
+        if all(year in rates[k][t] for k in rates for t in before):
+            last_year = year
+
+    def in_force(rows, year):
+        """Rows of the latest schedule that took effect on or before 1 July of that year."""
+        dates = sorted({r["effective_date"] for r in rows if r["effective_date"] <= f"{year}-07-01"})
+        return [r for r in rows if dates and r["effective_date"] == dates[-1]]
+
+    def opt(text):
+        return float(text) if text else None
+
+    premiums, rules = {}, {}
+    for year in range(1980, last_year + 1):
+        bands = in_force(table("insurance_premiums.csv"), year)
+        rule = in_force(table("down_payment_rules.csv"), year)
+        if not bands or not rule:
+            continue
+        premiums[year] = sorted([float(r["ltv_up_to"]), float(r["premium_pct"])] for r in bands)
+        r = rule[0]
+        rules[year] = {k: opt(r[k]) for k in ("min_down_pct", "second_tier_price", "second_tier_pct",
+                                             "max_insurable_price", "uninsured_min_down_pct")}
+    return {"last_year": last_year, "rates": rates, "premiums": premiums, "rules": rules}
+
+
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
@@ -267,6 +311,7 @@ def main():
                                  "only this employment income would pay, from the federal and provincial tax forms "
                                  "for each year (data/tax/ in the repository).",
         },
+        "mortgage": build_mortgage(),
         "housing": {
             "measures": [m | {"subs": [{"id": k, "label": v} for k, v in subs[m["id"]].items()]} for m in MEASURES],
             "series": hou_series,

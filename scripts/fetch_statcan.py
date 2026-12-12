@@ -4,10 +4,14 @@
 - 18-10-0005-01  Consumer Price Index, annual average (used to convert 11-10-0239 back to nominal dollars)
 - 11-10-0159-01  (archived) the same income series in 2011 constant dollars, for the accuracy check
 - 11-10-0031-01  Tax filers' median employment income in current dollars, for the accuracy check
+- 10-10-0145-01  Bank of Canada: chartered banks' posted mortgage rates and prime rate (weekly)
+- 34-10-0145-01  CMHC conventional 5-year mortgage lending rate (monthly)
+- 10-10-0006-01  Bank of Canada: interest rates on new mortgage lending, by type (monthly, from 2013)
 
 Outputs (small, committed):
   data/raw/statcan/income_11100239.csv
   data/raw/statcan/cpi_18100005.csv
+  data/mortgage/rates.csv
 """
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ import io
 import json
 import zipfile
 
-from common import CACHE, CITIES, RAW, http_get, http_post_json
+from common import CACHE, CITIES, RAW, ROOT, http_get, http_post_json
 
 WDS = "https://www150.statcan.gc.ca/t1/wds/rest"
 
@@ -120,8 +124,60 @@ def fetch_t1ff() -> None:
     print(f"wrote {out}")
 
 
+# Mortgage rate series: column name -> (table, coordinate).
+MORTGAGE_SERIES = {
+    "posted_1y": (10100145, "1.33.0.0.0.0.0.0.0.0"),
+    "posted_3y": (10100145, "1.34.0.0.0.0.0.0.0.0"),
+    "posted_5y": (10100145, "1.35.0.0.0.0.0.0.0.0"),
+    "prime": (10100145, "1.4.0.0.0.0.0.0.0.0"),
+    "cmhc_5y": (34100145, "1.0.0.0.0.0.0.0.0.0"),
+    "new_insured_variable": (10100006, "1.2.2.0.0.0.0.0.0.0"),
+    "new_insured_fixed_1_to_3y": (10100006, "1.4.2.0.0.0.0.0.0.0"),
+    "new_insured_fixed_3_to_5y": (10100006, "1.5.2.0.0.0.0.0.0.0"),
+    "new_insured_fixed_5y_plus": (10100006, "1.6.2.0.0.0.0.0.0.0"),
+    "new_uninsured_variable": (10100006, "1.8.2.0.0.0.0.0.0.0"),
+    "new_uninsured_fixed_1_to_3y": (10100006, "1.10.2.0.0.0.0.0.0.0"),
+    "new_uninsured_fixed_3_to_5y": (10100006, "1.11.2.0.0.0.0.0.0.0"),
+    "new_uninsured_fixed_5y_plus": (10100006, "1.12.2.0.0.0.0.0.0.0"),
+}
+
+
+def fetch_mortgage_rates() -> None:
+    """Annual averages of the published weekly or monthly mortgage rates, in percent.
+
+    A year is kept for a series only if it has at least 11 monthly (or 48 weekly) observations.
+    """
+    payload = [{"productId": pid, "coordinate": coord, "latestN": 4000} for pid, coord in MORTGAGE_SERIES.values()]
+    res = http_post_json(f"{WDS}/getDataFromCubePidCoordAndLatestNPeriods", payload)
+    table: dict[int, dict[str, float]] = {}
+    # The service does not return the series in the order asked for, so match them up by table and coordinate.
+    answers = {(r["object"]["productId"], r["object"]["coordinate"]): r["object"]["vectorDataPoint"]
+               for r in res if r["status"] == "SUCCESS"}
+    for name, key in MORTGAGE_SERIES.items():
+        if key not in answers:
+            raise SystemExit(f"{name}: not returned")
+        by_year: dict[int, list[float]] = {}
+        for pt in answers[key]:
+            if pt["value"] is not None:
+                by_year.setdefault(int(pt["refPer"][:4]), []).append(float(pt["value"]))
+        weekly = MORTGAGE_SERIES[name][0] == 10100145
+        for year, values in by_year.items():
+            if len(values) >= (48 if weekly else 11):
+                table.setdefault(year, {})[name] = round(sum(values) / len(values), 3)
+    out = ROOT / "data" / "mortgage" / "rates.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["year"] + list(MORTGAGE_SERIES))
+        for year in sorted(table):
+            if year >= 1975:
+                w.writerow([year] + [table[year].get(name, "") for name in MORTGAGE_SERIES])
+    print(f"wrote {out}")
+
+
 if __name__ == "__main__":
     fetch_cpi()
     fetch_income()
     fetch_income_2011_vintage()
     fetch_t1ff()
+    fetch_mortgage_rates()

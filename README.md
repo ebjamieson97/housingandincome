@@ -12,6 +12,7 @@ An open map of Canadian cities that compares median employment income with media
 | `data/raw/` | The downloaded source data, kept as published (Statistics Canada extracts and CMHC CSV exports) |
 | `data/processed/` | Tidy CSVs: `income.csv` and `housing.csv`, one row per city, series and year |
 | `data/tax/` | Federal and provincial income tax rates, brackets and credits by year, with sources (see its README) |
+| `data/mortgage/` | Mortgage rates, mortgage insurance premiums and down-payment rules by year, with sources (see its README) |
 | `site/` | The static website: the explorer (`index.html`, `app.js`), the methods page (`methodology.html`) and `data/` |
 
 ## Cities and coverage

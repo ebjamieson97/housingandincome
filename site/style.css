@@ -106,6 +106,14 @@ button { cursor: pointer; }
 .filters select:disabled { opacity: 0.4; }
 .deduct { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; margin: -4px 0 6px; font-size: 0.86rem; }
 .deduct > span { color: var(--text-secondary); }
+.mortgage[hidden] { display: none; }
+.mortgage { font-size: 0.86rem; }
+.mortgage .num input { width: 3.6em; font-size: 0.86rem; background: var(--surface-1); border: 1px solid var(--axis); border-radius: 999px; padding: 3px 4px 3px 10px; }
+.mortgage .num input:disabled { opacity: 0.4; }
+.chart .line.projected { stroke-dasharray: 2 9; }
+.chart-note { margin: -4px 0 8px; font-size: 0.8rem; color: var(--text-secondary); }
+.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+.check input { accent-color: var(--series-1); margin: 0; }
 .deduct .check { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .deduct .check[hidden] { display: none; }
 .deduct .check input { accent-color: var(--series-1); margin: 0; }
@@ -135,14 +143,14 @@ button { cursor: pointer; }
 .view-toggle button[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .view-toggle button:focus-visible { outline: 2px solid var(--city); outline-offset: 2px; }
 /* The plot sits in its own tinted, rounded card, like the map. */
-.plot { position: relative; background: color-mix(in srgb, var(--city) 9%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--city) 22%, transparent); border-radius: 16px; padding: 16px 14px 10px; margin-bottom: 10px; overflow: hidden; }
-.chart { width: 100%; outline: none; }
+.plot { position: relative; background: color-mix(in srgb, var(--city) 9%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--city) 22%, transparent); border-radius: 16px; padding: 16px 14px 10px; margin-bottom: 10px; }
+.chart-title { font-size: 12.5px; font-weight: 700; margin: 0 0 4px 2px; }
+.chart { width: 100%; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .chart:focus-visible { box-shadow: 0 0 0 2px var(--city); border-radius: 8px; }
-.chart svg { display: block; max-width: 100%; height: auto; }
+.chart svg { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
 .chart .grid line { stroke: color-mix(in srgb, var(--city) 18%, var(--grid)); stroke-width: 1; }
 .chart .grid line.base { stroke: var(--axis); stroke-width: 1.5; }
 .chart .tick { fill: var(--text-secondary); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.chart .axis-title { fill: var(--text-primary); font-size: 12.5px; font-weight: 700; }
 .chart .line { fill: none; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .area { opacity: 0.22; }
 .chart .dot { stroke: var(--surface-1); stroke-width: 2.5; }
@@ -156,12 +164,15 @@ button { cursor: pointer; }
 .ghost:hover { background: var(--grid); }
 .small { font-size: 0.8rem; }
 
-.tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); min-width: 170px; z-index: 5; }
+.tooltip { position: absolute; pointer-events: none; max-width: calc(100% - 16px); background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14); min-width: 170px; z-index: 5; }
 .tooltip .yr { color: var(--text-secondary); margin-bottom: 2px; }
 .tooltip .row { display: flex; align-items: baseline; gap: 6px; }
 .tooltip .row i { display: inline-block; width: 12px; height: 2px; flex: none; position: relative; top: -3px; }
 .tooltip .row strong { font-variant-numeric: tabular-nums; }
 .tooltip .row span { color: var(--text-secondary); }
+.tooltip.wide { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; max-width: none; min-width: 0; font-size: 0.74rem; padding: 5px 8px; }
+.tooltip.wide .yr { margin: 0; font-weight: 700; }
+.tooltip.wide .row.sub i { display: none; }
 
 .table-wrap { max-height: 260px; overflow: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
@@ -169,6 +180,24 @@ th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--gri
 th { color: var(--text-secondary); font-weight: 600; background: var(--surface-1); }
 .table-wrap th { position: sticky; top: 0; }
 td:first-child, th:first-child { text-align: left; }
+
+/* ---------- phones ---------- */
+@media (max-width: 520px) {
+  .topbar { padding: 10px 10px 6px; }
+  .layout { padding: 4px 8px 8px; }
+  .foot { padding: 0 10px 12px; }
+  .filters { padding: 12px 10px 4px; }
+  .chart-card { padding: 10px 10px 14px; }
+  .plot { padding: 12px 8px 8px; }
+  /* One tile per row: name and dollar figures on the left, the headline number on the right. */
+  .tiles { grid-template-columns: 1fr; gap: 6px; padding: 8px 10px 0; }
+  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 6px 10px; }
+  .tile .k { grid-column: 1; grid-row: 1; white-space: normal; }
+  .tile .s { grid-column: 1; grid-row: 2; }
+  .tile .v { grid-column: 2; grid-row: 1 / span 2; font-size: 1.15rem; }
+  .view-toggle button { padding: 5px 11px; font-size: 0.8rem; }
+  .view-solo { padding: 8px 12px; font-size: 0.8rem; }
+}
 
 /* ---------- methods page ---------- */
 .doc { max-width: 780px; margin: 0 auto; padding: 8px 20px 48px; }
