@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data &amp; methods · Income vs. Housing</title>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header class="topbar">
@@ -168,16 +168,20 @@
   everything left after rent, or the share of it entered. Each year the total saved is set against the down payment on a home at that year's
   price.</p>
 <ul>
-  <li>Income is the median employment income for all ages, since the saver grows older, less any of income tax,
-    CPP and EI that are ticked.</li>
-  <li>Rent is twelve times that year's monthly rent. No other spending is counted and savings earn no interest, so
+  <li>Income is the median employment income for all ages unless another age group is chosen, less any of income tax,
+    CPP and EI that are ticked. The saver stays in the chosen group every year, so an age group does not follow
+    one person as they grow older.</li>
+  <li>Rent is twelve times that year's monthly rent. No other spending is counted, so
     the result is the shortest time possible, not a typical one.</li>
+  <li>Savings earn the annual return entered, on the total held at the start of each year. It is 0% unless changed.</li>
   <li>The down payment is the percentage entered, or the legal minimum that year if it is higher.</li>
   <li>A year with no figure, between two years that have one, is filled in on a straight line and marked as an
     estimate.</li>
 </ul>
 <p>The second chart repeats this for every starting year. A solid bar is the number of years it took. An open bar
-  means the down payment has not been reached, and shows the years so far.</p>
+  is an estimate, for a starting year that has not got there in the data: income, rent and the home price are each
+  carried forward on a straight line, the trend of their years since the starting year (the last five at least),
+  from the last actual figure. A bar more than four times the shortest is cut short and labelled with its number.</p>
 
 <h2>Notes on the housing measures</h2>
 <ul>

@@ -210,6 +210,60 @@ def build_housing():
     return rows
 
 
+# Off for now: tested on later years, the price estimates ran 15% to 50% too high (see backcast below).
+ESTIMATES_BEFORE_1990 = False
+
+
+def backcast(rows):
+    """Estimates of rents and new-home prices for the years before CMHC's portal figures start.
+
+    Each series is carried back from its first actual year at the growth rate of a related published series:
+      new-home prices: the New Housing Price Index for the city (from 1981);
+      rents: CMHC's average rent for apartment buildings of six units and over, same unit size (from 1987),
+             and before that the rent component of the Consumer Price Index for the city (from 1971).
+    Estimated rows are marked in the `estimate` column.
+    """
+    def table(name):
+        out = {}
+        for r in csv.DictReader((RAW / "statcan" / name).open(encoding="utf-8")):
+            out[(r["city"], int(r["year"]))] = {k: float(v) for k, v in r.items() if k not in ("city", "year") and v}
+        return out
+
+    index, early = table("housing_indexes.csv"), table("cmhc_average_rent_six_units_34100133.csv")
+
+    def rent_path(city, sub):
+        """Year -> level of a series whose growth stands in for this rent, back to 1971."""
+        col = sub if any(sub in v for (c, _), v in early.items() if c == city) else "2br"
+        path = {y: v[col] for (c, y), v in early.items() if c == city and col in v}
+        join = min(path)
+        base = index.get((city, join), {}).get("rent_index")
+        for (c, y), v in index.items():
+            if c == city and y < join and base and "rent_index" in v:
+                path[y] = path[join] * v["rent_index"] / base
+        return path
+
+    series = {}
+    for r in rows:
+        r["estimate"] = ""
+        series.setdefault((r["city"], r["measure"], r["sub"]), {})[r["year"]] = r["value"]
+    added = []
+    for (city, measure, sub), values in series.items():
+        if measure == "price_new_median":
+            path = {y: v["new_housing_price_index"] for (c, y), v in index.items() if c == city and "new_housing_price_index" in v}
+        elif measure in ("rent_median", "rent_avg"):
+            path = rent_path(city, sub)
+        else:
+            continue
+        first = min(values)
+        if first not in path:
+            continue
+        for y in sorted(path):
+            if y < first:
+                added.append({"city": city, "measure": measure, "sub": sub, "year": y, "value": round(values[first] * path[y] / path[first]),
+                              "quality": "", "units": "", "estimate": "yes"})
+    return rows + added
+
+
 def build_mortgage():
     """Mortgage rates, insurance premiums and down-payment rules by year, from data/mortgage/ (see its README)."""
     folder = ROOT / "data" / "mortgage"
@@ -265,7 +319,7 @@ def write_csv(path, rows):
 
 def main():
     income = build_income()
-    housing = build_housing()
+    housing = backcast(build_housing()) if ESTIMATES_BEFORE_1990 else build_housing()
     write_csv(PROCESSED / "income.csv", income)
     write_csv(PROCESSED / "housing.csv", housing)
 
@@ -284,7 +338,8 @@ def main():
     hou_series: dict = {}
     for r in housing:
         key = f"{r['measure']}|{r['sub']}"
-        hou_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], round(r["value"]), r["quality"]])
+        # Third item: CMHC's reliability grade, or "est" for an estimate from before the figures start.
+        hou_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], round(r["value"]), "est" if r.get("estimate") else r["quality"]])
     for d in (inc_series, deductions, hou_series):
         for city in d.values():
             for s in city.values():

@@ -175,7 +175,86 @@ def fetch_mortgage_rates() -> None:
     print(f"wrote {out}")
 
 
+# Price indexes used to carry rents and new-home prices back before CMHC's dollar figures start.
+# column -> (table, name of the series within the table, geography for Ottawa)
+INDEX_SERIES = {
+    "new_housing_price_index": (18100205, "Total (house and land)"),
+    "rent_index": (18100004, "Rented accommodation"),
+}
+# CMHC average rents in dollars for apartment buildings of six units and over, which start in 1987,
+# earlier than the portal's figures: column -> name of the unit type in table 34-10-0133.
+EARLY_RENTS = {"studio": "Bachelor units", "1br": "One bedroom units", "2br": "Two bedroom units", "3br": "Three bedroom units"}
+
+
+def _members(pid: int) -> list[dict[str, int]]:
+    """Member name -> id for each dimension of a table."""
+    meta = http_post_json(f"{WDS}/getCubeMetadata", [{"productId": pid}])[0]["object"]
+    return [{m["memberNameEn"]: m["memberId"] for m in d["member"]} for d in meta["dimension"]]
+
+
+def _annual(pid: int, coords: dict[str, str], need: int) -> dict[str, dict[int, float]]:
+    """Annual means of the series at these coordinates, for years with at least `need` observations."""
+    payload = [{"productId": pid, "coordinate": c, "latestN": 1000} for c in coords.values()]
+    res = http_post_json(f"{WDS}/getDataFromCubePidCoordAndLatestNPeriods", payload)
+    answers = {r["object"]["coordinate"]: r["object"]["vectorDataPoint"] for r in res if r["status"] == "SUCCESS"}
+    out: dict[str, dict[int, float]] = {}
+    for key, coord in coords.items():
+        by_year: dict[int, list[float]] = {}
+        for pt in answers.get(coord, []):
+            if pt["value"] is not None:
+                by_year.setdefault(int(pt["refPer"][:4]), []).append(float(pt["value"]))
+        out[key] = {y: sum(v) / len(v) for y, v in by_year.items() if len(v) >= need}
+    return out
+
+
+def fetch_housing_indexes() -> None:
+    """Series used to estimate rents and new-home prices before the portal's figures start.
+
+    The new housing price index and the rent index by city, as annual means of the monthly figures, and
+    CMHC's October average rents for apartment buildings of six units and over.
+    Ottawa uses the Ontario part of Ottawa-Gatineau, the only part the indexes publish.
+    """
+    def geo(c):
+        return "Ottawa-Gatineau, Ontario part, Ontario/Quebec" if c["id"] == "ottawa" else c["geo"]
+
+    def coord(ids):
+        return ".".join(str(i) for i in ids + [0] * (10 - len(ids)))
+
+    table: dict[tuple[str, int], dict[str, float]] = {}
+    for name, (pid, series) in INDEX_SERIES.items():
+        dims = _members(pid)
+        coords = {c["id"]: coord([dims[0][geo(c)], dims[1][series]]) for c in CITIES}
+        for city, years in _annual(pid, coords, 12).items():
+            for year, value in years.items():
+                table.setdefault((city, year), {})[name] = round(value, 2)
+    out = RAW / "statcan" / "housing_indexes.csv"
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["city", "year"] + list(INDEX_SERIES))
+        for (city, year) in sorted(table):
+            w.writerow([city, year] + [table[(city, year)].get(name, "") for name in INDEX_SERIES])
+    print(f"wrote {out}")
+
+    pid = 34100133
+    dims = _members(pid)
+    rents: dict[tuple[str, int], dict[str, float]] = {}
+    for name, unit in EARLY_RENTS.items():
+        coords = {c["id"]: coord([dims[0][geo(c)], dims[1]["Apartment structures of six units and over"], dims[2][unit]])
+                  for c in CITIES}
+        for city, years in _annual(pid, coords, 1).items():
+            for year, value in years.items():
+                rents.setdefault((city, year), {})[name] = round(value)
+    out = RAW / "statcan" / "cmhc_average_rent_six_units_34100133.csv"
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["city", "year"] + list(EARLY_RENTS))
+        for (city, year) in sorted(rents):
+            w.writerow([city, year] + [rents[(city, year)].get(name, "") for name in EARLY_RENTS])
+    print(f"wrote {out}")
+
+
 if __name__ == "__main__":
+    fetch_housing_indexes()
     fetch_cpi()
     fetch_income()
     fetch_income_2011_vintage()

@@ -63,6 +63,8 @@ const state = {
   view: "ratio",
   rent: null, rentSub: null, buy: null, buySub: null, // what the "save" view rents and buys
   keep: 100, // percent of income left after rent that is saved
+  ret: 0, // annual return on savings, percent
+  saveAge: "15 years and over", // age group in the time-to-save view: all ages unless changed
 };
 
 // ---------- helpers ----------
@@ -82,7 +84,8 @@ function measureById(id) { return DATA.housing.measures.find((m) => m.id === id)
 function cityById(id) { return DATA.cities.find((c) => c.id === id); }
 function toMap(arr) {
   const m = new Map();
-  for (const [y, v, q] of arr || []) if (v != null) m.set(y, { v, q: q || "" });
+  // The third item is CMHC's reliability grade, or "est" for an estimate from before its figures start.
+  for (const [y, v, q] of arr || []) if (v != null) m.set(y, q === "est" ? { v, q: "", est: true } : { v, q: q || "" });
   return m;
 }
 function ageLabel(id) { return DATA.income.ages.find((a) => a.id === id)?.label ?? id; }
@@ -91,7 +94,7 @@ function genderLabel(id) { return DATA.income.genders.find((g) => g.id === id)?.
 // The tax is worked out for a filer under 65, so the 65+ group is left out.
 function canTax() { return ageNow() !== "65 years and over"; }
 // A saver grows older over the years, so the "save" view follows all ages together.
-function ageNow() { return state.view === "save" ? "15 years and over" : state.age; }
+function ageNow() { return state.view === "save" ? state.saveAge : state.age; }
 const DEDUCTIONS = ["tax", "cpp", "ei"];
 const inQuebec = () => cityById(state.city)?.province === "QC";
 const deductionName = (k) => ({ tax: "income tax", cpp: inQuebec() ? "QPP" : "CPP", ei: inQuebec() ? "EI + QPIP" : "EI" })[k];
@@ -132,7 +135,7 @@ function housingSeries() {
   for (const [y, o] of m) {
     if (!DATA.mortgage.rules[y]) continue;
     const mo = mortgage(y, o.v);
-    out.set(y, payOn() ? { ...mo, v: mo.payment, proj: false, q: o.q } : { ...mo, q: o.q });
+    out.set(y, payOn() ? { ...mo, v: mo.payment, proj: false, q: o.q, est: o.est } : { ...mo, q: o.q, est: o.est });
   }
   return out;
 }
@@ -213,6 +216,8 @@ function writeHash() {
   if (state.view === "save") {
     p.set("down", state.down);
     if (state.keep !== 100) p.set("keep", state.keep);
+    if (state.ret) p.set("ret", state.ret);
+    if (state.saveAge !== "15 years and over") p.set("sage", state.saveAge);
     for (const k of ["rent", "rentSub", "buy", "buySub"]) if (state[k]) p.set(k, state[k]);
   }
   history.replaceState(null, "", "#" + p.toString());
@@ -222,6 +227,7 @@ function readHash() {
   if (!p.get("city") || !cityById(p.get("city"))) return;
   state.city = p.get("city");
   if (p.get("age")) state.age = p.get("age");
+  if (DATA.income.ages.some((a) => a.id === p.get("sage"))) state.saveAge = p.get("sage");
   if (p.get("gender")) state.gender = p.get("gender");
   if (p.get("housing") && measureById(p.get("housing"))) state.housing = p.get("housing");
   if (p.get("sub")) state.sub = p.get("sub");
@@ -233,6 +239,7 @@ function readHash() {
   if (["index", "ratio", "tax", "save"].includes(p.get("view"))) state.view = p.get("view");
   for (const k of ["rent", "rentSub", "buy", "buySub"]) if (p.get(k)) state[k] = p.get(k);
   if (Number(p.get("keep")) >= 1 && Number(p.get("keep")) <= 100) state.keep = Number(p.get("keep"));
+  if (Number(p.get("ret")) > 0 && Number(p.get("ret")) <= 30) state.ret = Number(p.get("ret"));
 }
 
 // ---------- map ----------
@@ -294,7 +301,7 @@ function initControls() {
     btns.appendChild(b);
   }
 
-  $("age").addEventListener("change", (e) => { state.age = e.target.value; render(); });
+  $("age").addEventListener("change", (e) => { state[state.view === "save" ? "saveAge" : "age"] = e.target.value; render(); });
   $("gender").addEventListener("change", (e) => { state.gender = e.target.value; render(); });
   for (const k of DEDUCTIONS) $(k).addEventListener("change", (e) => { state[k] = e.target.checked; render(); });
   $("housing-measure").addEventListener("change", (e) => {
@@ -317,6 +324,10 @@ function initControls() {
   $("rent-sub").addEventListener("change", (e) => { state.rentSub = e.target.value; render(); });
   $("keep").addEventListener("change", (e) => {
     state.keep = Math.min(100, Math.max(1, Number(e.target.value) || 100));
+    render();
+  });
+  $("ret").addEventListener("change", (e) => {
+    state.ret = Math.min(30, Math.max(0, Number(e.target.value) || 0));
     render();
   });
   $("buy-sub").addEventListener("change", (e) => { state.buySub = e.target.value; render(); });
@@ -369,8 +380,6 @@ function selectCity(id) {
 function syncControls() {
   const saveView = state.view === "save";
   $("age").value = ageNow();
-  $("age").disabled = saveView;
-  $("age").title = saveView ? "This view follows all ages together" : "";
   $("gender").value = state.gender;
   $("housing-group").hidden = saveView;
   $("save-rent").hidden = $("save-keep").hidden = $("save-buy").hidden = !saveView;
@@ -383,6 +392,7 @@ function syncControls() {
     fillPair("price", $("buy-measure"), $("buy-sub"), "buy", "buySub");
     $("save-down").value = state.down;
     $("keep").value = state.keep;
+    $("ret").value = state.ret;
   }
   const why = canTax() ? "" : "Not available for the 65+ group";
   if (state.view === "tax" && !canTax()) state.view = "ratio";
@@ -465,7 +475,8 @@ function render() {
     return;
   }
   base.disabled = false;
-  if (state.base == null || !common.includes(state.base)) state.base = nearest(common, state.base ?? common[0]);
+  // Start, by default, at the first year that is not an estimate.
+  if (state.base == null || !common.includes(state.base)) state.base = nearest(common, state.base ?? (common.find((y) => !hou.get(y).est) ?? common[0]));
   base.min = 0;
   base.max = common.length - 1;
   base.dataset.years = common.join(",");
@@ -477,11 +488,11 @@ function render() {
   const incBase = inc.get(b).v;
   const houBase = hou.get(b).v;
   const toIdx = (m, bv) => [...m.entries()].filter(([y]) => y >= b).sort((x, y) => x[0] - y[0])
-    .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100, proj: o.proj, m: o }));
+    .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100, proj: o.proj, est: o.est, m: o }));
   const incPts = toIdx(inc, incBase);
   const houPts = toIdx(hou, houBase);
   const ratioPts = common.filter((y) => y >= b).map((y) => ({
-    year: y, y: ratioOf(hou.get(y).v, inc.get(y).v), inc: inc.get(y), hou: hou.get(y), proj: hou.get(y).proj,
+    year: y, y: ratioOf(hou.get(y).v, inc.get(y).v), inc: inc.get(y), hou: hou.get(y), proj: hou.get(y).proj, est: hou.get(y).est,
   }));
 
   // Tiles compare the base year with the latest year both series share.
@@ -503,9 +514,11 @@ function render() {
 
   $("view-ratio").textContent = ratioShort();
   const firstProj = mortOn() ? common.find((y) => y >= b && hou.get(y).proj) : undefined;
-  $("chart-note").hidden = firstProj === undefined || state.view === "tax";
-  $("chart-note").textContent = firstProj === undefined ? "" :
-    `Dashed from ${firstProj}: those mortgages run past ${DATA.mortgage.last_year}, and renewals past ${DATA.mortgage.last_year} use ${DATA.mortgage.last_year} rates.`;
+  const notes = [];
+  if (hou.get(b).est) notes.push(estNote(common.find((y) => y > b && !hou.get(y).est)));
+  if (firstProj !== undefined) notes.push(`Dashed from ${firstProj}: those mortgages run past ${DATA.mortgage.last_year}, and renewals past ${DATA.mortgage.last_year} use ${DATA.mortgage.last_year} rates.`);
+  $("chart-note").hidden = !notes.length || state.view === "tax";
+  $("chart-note").textContent = notes.join(" ");
   $("view-index").textContent = `Growth since ${b}`;
   // Income tax (plus CPP and EI if ticked) as a share of the median, for every year the tax tables cover
   // from the starting year on.
@@ -518,6 +531,8 @@ function render() {
   drawChart(lastChart);
   drawTable(incPts, houPts, ratioPts, taxPts);
 }
+
+const estNote = (firstActual) => `Dashed before ${firstActual ?? "the latest year"}: estimates, from price indexes.`;
 
 // ---------- time to save ----------
 const fmtShort = (v) => (Math.abs(v) >= 1e6 ? "$" + +(v / 1e6).toFixed(2) + "M" : "$" + Math.round(v / 1000) + "k");
@@ -534,18 +549,47 @@ function filled(m) {
 }
 // Someone renting in the city saves income left after rent, from the starting year b on.
 // Each year the total saved is set against the down payment on a home at that year's price.
+// Savings held at the start of a year earn the annual return entered.
 function saveRun(b, inc, rent, price) {
   const pts = [];
   let saved = 0;
   for (let y = b; inc.has(y) && rent.has(y); y++) {
     const left = inc.get(y).v - rent.get(y).v * 12;
     const flow = left > 0 ? left * state.keep / 100 : left;
-    saved = Math.max(0, saved + flow); // a year in the red eats savings but leaves no debt
+    const gain = saved * state.ret / 100;
+    saved = Math.max(0, saved + gain + flow); // a year in the red eats savings but leaves no debt
     const p = price.get(y);
     const share = p ? Math.max(state.down / 100, DATA.mortgage.rules[y] ? minDown(y, p.v) : 0) : null;
-    pts.push({ year: y, inc: inc.get(y), rent: rent.get(y), flow, saved, price: p, share, need: p ? p.v * share : null });
+    pts.push({ year: y, inc: inc.get(y), rent: rent.get(y), flow, gain, saved, price: p, share, need: p ? p.v * share : null });
   }
   return pts;
+}
+// A series carried past its last year on a straight line: the least-squares slope of its years from
+// `from` on (its last five at least), continued from the last actual value.
+function trend(m, from) {
+  const ys = [...m.keys()].sort((a, b) => a - b), last = ys[ys.length - 1];
+  const fit = ys.filter((y) => y >= Math.min(from, last - 4));
+  const mx = fit.reduce((s, y) => s + y, 0) / fit.length, my = fit.reduce((s, y) => s + m.get(y).v, 0) / fit.length;
+  const den = fit.reduce((s, y) => s + (y - mx) ** 2, 0);
+  const slope = den ? fit.reduce((s, y) => s + (y - mx) * (m.get(y).v - my), 0) / den : 0;
+  return { last, at: (y) => (m.has(y) ? m.get(y).v : y > last ? Math.max(0, m.get(last).v + slope * (y - last)) : null) };
+}
+// Years to save from starting year s, running past the data on those trends if it has to.
+// `est` says the answer rests on a trend; n is Infinity if a century is not enough.
+function saveYears(s, inc, rent, price) {
+  const I = trend(inc, s), R = trend(rent, s), P = trend(price, s), M = DATA.mortgage;
+  let saved = 0;
+  for (let y = s; y < s + 100; y++) {
+    const i = I.at(y), r = R.at(y), p = P.at(y);
+    if (i == null || r == null) return null;
+    const left = i - r * 12;
+    saved = Math.max(0, saved * (1 + state.ret / 100) + (left > 0 ? left * state.keep / 100 : left));
+    if (p == null) continue;
+    const ry = Math.min(y, M.last_year);
+    const share = Math.max(state.down / 100, M.rules[ry] ? minDown(ry, p) : 0);
+    if (saved >= p * share) return { n: y - s + 1, year: y, est: y > Math.min(I.last, R.last, P.last) };
+  }
+  return { n: Infinity, year: null, est: true };
 }
 function renderSave() {
   const hs = DATA.housing.series[state.city] || {};
@@ -558,8 +602,9 @@ function renderSave() {
   msg.hidden = true;
   $("view-ratio").textContent = ratioShort();
   $("chart-note").hidden = false;
-  $("chart-note").textContent = (state.keep === 100 ? "Every dollar left after rent is saved."
-    : `${state.keep}% of income left after rent is saved.`) + " No interest is earned.";
+  const saveNote = (state.keep === 100 ? "Every dollar left after rent is saved."
+    : `${state.keep}% of income left after rent is saved.`) + (state.ret ? ` Savings earn ${state.ret}% a year.` : " No interest is earned.");
+  $("chart-note").textContent = saveNote;
   if (!years.length || !price.size) {
     base.disabled = true;
     $("base-label").textContent = "–";
@@ -572,7 +617,8 @@ function renderSave() {
     return;
   }
   base.disabled = false;
-  if (state.base == null || !years.includes(state.base)) state.base = nearest(years, state.base ?? years[0]);
+  const isEst = (y) => !!(rent.get(y).est || price.get(y)?.est);
+  if (state.base == null || !years.includes(state.base)) state.base = nearest(years, state.base ?? (years.find((y) => !isEst(y)) ?? years[0]));
   base.min = 0;
   base.max = years.length - 1;
   base.dataset.years = years.join(",");
@@ -581,35 +627,41 @@ function renderSave() {
   $("base-label").textContent = b;
   $("view-index").textContent = `Growth since ${b}`;
   writeHash();
+  if (isEst(b)) $("chart-note").textContent = saveNote + " " + estNote(years.find((y) => y > b && !isEst(y)));
 
-  const pts = saveRun(b, inc, rent, price);
-  const priced = pts.filter((p) => p.need != null);
+  const all = saveRun(b, inc, rent, price);
+  const priced = all.filter((p) => p.need != null);
   const hit = priced.find((p) => p.saved >= p.need);
-  const lastP = priced[priced.length - 1], last = pts[pts.length - 1];
+  const lastP = priced[priced.length - 1];
+  // The chart stops at the year the savings get there, or at the last year with a home price.
+  const stop = hit ? hit.year : lastP ? lastP.year : all[all.length - 1].year;
+  const pts = all.filter((p) => p.year <= stop), last = pts[pts.length - 1];
   const yrs = (n) => n + (n === 1 ? " year" : " years");
+  const guess = hit || !lastP ? null : saveYears(b, inc, rent, price);
   tiles.append(
     !lastP ? tile("Time to save", "var(--city)", "–", `no price from ${b} on`)
       : hit ? tile("Time to save", "var(--city)", yrs(hit.year - b + 1), `${b} → ${hit.year}`)
-      : tile("Time to save", "var(--city)", "Not yet", `${yrs(lastP.year - b + 1)} in, ${b} → ${lastP.year}`),
+      : tile("Time to save", "var(--city)", !guess ? "Not yet" : guess.year ? "About " + yrs(guess.n) : "Over 99 years",
+          `estimate · not there by ${lastP.year}`),
     tile(`Saved by ${last.year}`, "var(--city)", fmtMoney(last.saved), (state.keep === 100 ? "" : state.keep + "% of ") + "income less rent"),
-    lastP ? tile(`Down payment, ${lastP.year}`, "var(--series-2)", fmtMoney(lastP.need), `${Math.round(lastP.share * 100)}% of ${fmtMoney(lastP.price.v)}`)
+    lastP ? tile(`Down payment, ${(hit || lastP).year}`, "var(--series-2)", fmtMoney((hit || lastP).need),
+        `${Math.round((hit || lastP).share * 100)}% of ${fmtMoney((hit || lastP).price.v)}`)
       : tile("Down payment", "var(--series-2)", "–", ""),
   );
   lastChart = { save: pts, hit, base: b, freqCensus: false };
   drawChart(lastChart);
-  // The same run from every starting year: how long it took, or how long it has been without getting there.
+  // The same run from every starting year: how long it took, or an estimate of how long it will take.
   lastStarts = years.map((s) => {
     const run = saveRun(s, inc, rent, price).filter((p) => p.need != null);
-    if (!run.length) return null;
-    const got = run.find((p) => p.saved >= p.need), end = got || run[run.length - 1];
-    return { start: s, hit: !!got, n: end.year - s + 1, end };
+    const got = run.length ? saveYears(s, inc, rent, price) : null;
+    return got && { start: s, hit: !got.est, n: got.n, year: got.year, end: run[run.length - 1] };
   }).filter(Boolean);
   $("starts").hidden = !lastStarts.length;
   drawStarts();
 
   const t = document.createElement("table");
   const head = t.createTHead().insertRow();
-  for (const h of ["Year", incomeShort(), "Rent for the year", "Saved that year", "Saved so far", "Home price", "Down payment"]) {
+  for (const h of ["Year", incomeShort(), "Rent for the year", "Saved that year", ...(state.ret ? ["Return that year"] : []), "Saved so far", "Home price", "Down payment"]) {
     const th = document.createElement("th");
     th.textContent = h;
     head.appendChild(th);
@@ -617,7 +669,7 @@ function renderSave() {
   const body = t.createTBody();
   for (const p of pts) {
     const r = body.insertRow();
-    for (const v of [p.year, fmtMoney(p.inc.v), fmtMoney(p.rent.v * 12), fmtMoney(p.flow), fmtMoney(p.saved),
+    for (const v of [p.year, fmtMoney(p.inc.v), fmtMoney(p.rent.v * 12), fmtMoney(p.flow), ...(state.ret ? [fmtMoney(p.gain)] : []), fmtMoney(p.saved),
                      p.price ? fmtMoney(p.price.v) : "–", p.need != null ? fmtMoney(p.need) : "–"]) {
       r.insertCell().textContent = String(v);
     }
@@ -632,24 +684,26 @@ function renderSave() {
   const body2 = t2.createTBody();
   for (const s of lastStarts) {
     const r = body2.insertRow();
-    for (const v of [s.start, s.hit ? s.n : `more than ${s.n}`, s.hit ? s.end.year : `not by ${s.end.year}`]) r.insertCell().textContent = String(v);
+    for (const v of [s.start, s.hit ? s.n : s.year ? `about ${s.n} (estimate)` : "over 99 (estimate)", s.year ?? "–"]) r.insertCell().textContent = String(v);
   }
   $("table-wrap").replaceChildren(t, t2);
 }
 
-// Years to save by starting year. A solid bar got there; an open bar is the time so far without getting there.
+// Years to save by starting year. A solid bar got there; an open bar is an estimate on current trends.
+// A bar more than four times the shortest is cut with a break mark and labelled, so the rest stay readable.
 let lastStarts = [];
 function drawStarts() {
   const host = $("chart2"), tip = $("tooltip2"), d = lastStarts;
   host.replaceChildren();
   tip.hidden = true;
   if (!d.length || !host.clientWidth) return;
-  const W = Math.max(240, Math.floor(host.clientWidth)), H = 170, M = { t: 8, r: 10, b: 24, l: 30 };
+  const cap = 4 * Math.min(...d.map((s) => s.n)), cut = (s) => s.n > cap;
+  const W = Math.max(240, Math.floor(host.clientWidth)), H = 170, M = { t: d.some(cut) ? 42 : 8, r: 10, b: 24, l: 30 };
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true" });
   host.appendChild(svg);
   const first = d[0].start, count = d[d.length - 1].start - first + 1;
   const bw = (W - M.l - M.r) / count, w = Math.max(2, Math.min(24, bw - 2));
-  const top = Math.max(...d.map((s) => s.n));
+  const top = Math.max(...d.filter((s) => !cut(s)).map((s) => s.n));
   const step = [1, 2, 5, 10, 20].find((s) => top / s <= 4) || 50, yMax = Math.ceil(top / step) * step;
   const cx = (yr) => M.l + (yr - first + 0.5) * bw;
   const Y = (v) => H - M.b - (v / yMax) * (H - M.t - M.b);
@@ -664,12 +718,17 @@ function drawStarts() {
     svg.appendChild(el("text", { x: cx(yr), y: H - 6, "text-anchor": "middle", class: "tick" }, String(yr)));
   }
   for (const s of d) {
-    const x = cx(s.start) - w / 2, y = Y(s.n), r = Math.min(4, w / 2, (Y(0) - y) / 2);
-    if (s.start === state.base) svg.appendChild(el("rect", { x: cx(s.start) - bw / 2, y: M.t, width: bw, height: H - M.t - M.b, class: "sel" }));
+    const x = cx(s.start) - w / 2, y = cut(s) ? M.t - 16 : Y(s.n), r = Math.min(4, w / 2, (Y(0) - y) / 2);
+    if (s.start === state.base) svg.appendChild(el("rect", { x: cx(s.start) - bw / 2, y: 2, width: bw, height: H - 2 - M.b, class: "sel" }));
     // Rounded at the top, square on the baseline.
     svg.appendChild(el("path", { class: s.hit ? "bar" : "bar open",
       d: `M${x},${Y(0)}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${Y(0)}Z` }));
-    const col = el("rect", { x: cx(s.start) - bw / 2, y: M.t, width: bw, height: H - M.t - M.b, class: "col" });
+    if (cut(s)) {
+      // Not to scale: a slanted gap just above the top gridline, and the number over the bar.
+      const g = M.t - 4;
+      svg.appendChild(el("path", { class: "gap", d: `M${x - 2},${g + 3}L${x + w + 2},${g - 1}V${g - 5}L${x - 2},${g - 1}Z` }));
+    }
+    const col = el("rect", { x: cx(s.start) - bw / 2, y: 2, width: bw, height: H - 2 - M.b, class: "col" });
     col.addEventListener("click", () => { state.base = s.start; render(); });
     col.addEventListener("pointerenter", (ev) => {
       if (ev.pointerType !== "mouse") return; // a tap picks the year; the tiles above then give the detail
@@ -678,8 +737,9 @@ function drawStarts() {
       head.className = "yr";
       head.textContent = `Starting in ${s.start}`;
       tip.append(head, s.hit
-        ? tipRow("var(--city)", s.n + (s.n === 1 ? " year" : " years"), `· reached in ${s.end.year}`)
-        : tipRow("var(--city)", "Not yet", `· ${s.n} years in, ${fmtShort(s.end.saved)} of ${fmtShort(s.end.need)} by ${s.end.year}`));
+        ? tipRow("var(--city)", s.n + (s.n === 1 ? " year" : " years"), `· reached in ${s.year}`)
+        : tipRow("var(--city)", s.year ? `About ${s.n} years` : "Over 99 years", s.year ? `· estimate, reached in ${s.year}` : "· estimate"));
+      if (!s.hit) tip.append(tipRow("transparent", `${fmtShort(s.end.saved)} of ${fmtShort(s.end.need)}`, `saved by ${s.end.year}`));
       tip.hidden = false;
       let left = host.offsetLeft + cx(s.start) + 10;
       if (left + tip.offsetWidth > host.offsetLeft + host.clientWidth) left = Math.max(host.offsetLeft, host.offsetLeft + cx(s.start) - tip.offsetWidth - 10);
@@ -689,9 +749,23 @@ function drawStarts() {
     col.addEventListener("pointerleave", () => { tip.hidden = true; });
     svg.appendChild(col);
   }
+  // Number the cut bars: once across a run of equal neighbours if it fits, else upright over each bar.
+  const cuts = d.filter(cut), label = (s) => (s.year ? String(s.n) : "99+"), ly = M.t - 20;
+  for (let i = 0, j; i < cuts.length; i = j + 1) {
+    for (j = i; j + 1 < cuts.length && cuts[j + 1].start === cuts[j].start + 1 && label(cuts[j + 1]) === label(cuts[i]);) j++;
+    const text = label(cuts[i]);
+    if ((j - i + 1) * bw >= text.length * 6.5 + 2) {
+      svg.appendChild(el("text", { x: (cx(cuts[i].start) + cx(cuts[j].start)) / 2, y: ly, "text-anchor": "middle", class: "tick small" }, text));
+    } else if (bw >= 10) {
+      for (const s of cuts.slice(i, j + 1)) {
+        const x = cx(s.start);
+        svg.appendChild(el("text", { x, y: ly, dy: "0.35em", transform: `rotate(-90 ${x} ${ly})`, class: "tick small" }, text));
+      }
+    }
+  }
   const got = d.filter((s) => s.hit).length;
   host.setAttribute("aria-label", `Years to save the down payment, by starting year, in ${cityById(state.city).name}. ` +
-    `${got} of ${d.length} starting years from ${first} reached it. A table is available below.`);
+    `${got} of ${d.length} starting years from ${first} reached it; the rest are estimates. A table is available below.`);
 }
 
 // Housing cost relative to income: a year of rent or mortgage payments as a % of yearly income,
@@ -780,9 +854,9 @@ function drawChart(d) {
   const zero = ratio || saveView;
   const series = saveView
     ? [
-        { name: "Saved so far", short: "Saved", pts: d.save.map((p) => ({ ...p, y: p.saved })), color: "var(--city)" },
-        { name: "Down payment needed", short: "Needed", pts: d.save.filter((p) => p.need != null).map((p) => ({ ...p, y: p.need })), color: "var(--series-2)" },
-        { name: incomeName(), short: "Income", pts: d.save.map((p) => ({ ...p, y: p.inc.v })), color: "var(--series-1)" },
+        { name: "Saved so far", short: "Saved", pts: d.save.map((p) => ({ ...p, y: p.saved, est: p.inc.est || p.rent.est })), color: "var(--city)" },
+        { name: "Down payment needed", short: "Needed", pts: d.save.filter((p) => p.need != null).map((p) => ({ ...p, y: p.need, est: p.price.est })), color: "var(--series-2)" },
+        { name: incomeName(), short: "Income", pts: d.save.map((p) => ({ ...p, y: p.inc.v, est: p.inc.est })), color: "var(--series-1)" },
       ]
     : taxView
     ? [{ name: `${taxPartsLabel()} as a share of median employment income`, short: "", pts: d.taxPts, color: "var(--city)" }]
@@ -842,13 +916,13 @@ function drawChart(d) {
       const f = s.pts[0], l = s.pts[s.pts.length - 1];
       svg.appendChild(el("path", { d: `${path}L${X(l.year).toFixed(1)},${Y(0)}L${X(f.year).toFixed(1)},${Y(0)}Z`, class: "area", fill: s.color }));
     }
-    // Solid where the whole mortgage is known; dashed where later renewals rest on an assumed rate.
-    const cut = s.pts.findIndex((p) => p.proj);
+    // Dashed into and out of any point that is an estimate or rests on an assumed rate; solid elsewhere.
     const seg = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
-    if (cut < 0) svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
-    else {
-      if (cut > 1) svg.appendChild(el("path", { d: seg(s.pts.slice(0, cut)), class: "line", stroke: s.color }));
-      svg.appendChild(el("path", { d: seg(s.pts.slice(Math.max(0, cut - 1))), class: "line projected", stroke: s.color }));
+    const soft = (k) => !!(s.pts[k].proj || s.pts[k].est || s.pts[k + 1].proj || s.pts[k + 1].est);
+    for (let k = 0, from = 0; k < s.pts.length - 1; k++) {
+      if (k < s.pts.length - 2 && soft(k + 1) === soft(k)) continue;
+      svg.appendChild(el("path", { d: seg(s.pts.slice(from, k + 2)), class: soft(k) ? "line projected" : "line", stroke: s.color }));
+      from = k + 1;
     }
     if (d.freqCensus || s.pts.length <= 12) {
       for (const p of s.pts.slice(0, -1)) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.y), r: 5, fill: s.color, class: "dot" }));
@@ -929,33 +1003,34 @@ function showTip(i) {
   head.className = "yr";
   head.textContent = String(yr);
   tip.appendChild(head);
-  const grade = (q) => (q ? " · grade " + q : "");
+  const note = (o) => (o.q ? " · grade " + o.q : "") + (o.est ? " · estimate" : "");
   if (c.saveView) {
-    const p = c.series[0].pts.find((q) => q.year === yr), none = "transparent", est = (o) => (o.est ? " · estimate" : "");
+    const p = c.series[0].pts.find((q) => q.year === yr), none = "transparent";
     tip.appendChild(tipRow("var(--city)", fmtMoney(p.saved), "saved so far"));
     tip.appendChild(p.need == null ? tipRow("var(--series-2)", "–", "no home price")
-      : tipRow("var(--series-2)", fmtMoney(p.need), `needed · ${Math.round(p.share * 100)}% of ${fmtMoney(p.price.v)}${est(p.price)}`));
-    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + grade(p.inc.q) + est(p.inc)));
-    tip.appendChild(tipRow(none, fmtMoney(p.rent.v * 12), "rent for the year" + est(p.rent)));
+      : tipRow("var(--series-2)", fmtMoney(p.need), `needed · ${Math.round(p.share * 100)}% of ${fmtMoney(p.price.v)}${note(p.price)}`));
+    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + note(p.inc)));
+    tip.appendChild(tipRow(none, fmtMoney(p.rent.v * 12), "rent for the year" + (p.rent.est ? " · estimate" : "")));
     tip.appendChild(tipRow(none, fmtMoney(p.flow), "saved that year"));
+    if (state.ret) tip.appendChild(tipRow(none, fmtMoney(p.gain), `return that year, at ${state.ret}%`));
   } else if (c.taxView) {
     const p = c.series[0].pts.find((q) => q.year === yr);
     tip.appendChild(tipRow("var(--city)", fmtTaxPct(p.y), "of median income"));
-    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.gross.v), "Median income" + grade(p.gross.q)));
+    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.gross.v), "Median income" + note(p.gross)));
     for (const k of taxParts()) {
       tip.appendChild(tipRow("var(--text-secondary)", fmtMoney(p.d[k]), k === "tax" ? "Income tax" : deductionName(k)));
     }
   } else if (c.ratio) {
     const p = c.series[0].pts.find((q) => q.year === yr);
     tip.appendChild(tipRow("var(--city)", fmtRatio(p.y), payOn() ? "of income on payments" : monthly() ? "of income on rent" : "yearly income"));
-    tip.appendChild(tipRow("var(--series-2)", fmtMoney(p.hou.v), shortHousing() + grade(p.hou.q)));
+    tip.appendChild(tipRow("var(--series-2)", fmtMoney(p.hou.v), shortHousing() + note(p.hou)));
     mortgageRows(tip, p.hou);
-    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + grade(p.inc.q)));
+    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + note(p.inc)));
   } else {
     for (const s of c.series) {
       const p = s.pts.find((q) => q.year === yr);
       tip.appendChild(tipRow(s.color, p ? fmtMoney(p.value) : "–",
-        p ? `${s.short} · index ${fmtIdx(p.idx)}${grade(p.q)}` : `${s.short} · no data`));
+        p ? `${s.short} · index ${fmtIdx(p.idx)}${note(p)}` : `${s.short} · no data`));
       if (p?.m) mortgageRows(tip, p.m);
     }
   }
@@ -1012,7 +1087,7 @@ function drawTable(incPts, houPts, ratioPts, taxPts) {
     const r = body.insertRow();
     const i = im.get(y), h = hm.get(y), q = rm.get(y);
     for (const v of [y, i ? fmtMoney(i.value) : "–", i ? fmtIdx(i.idx) : "–", i?.q || "",
-                     h ? fmtMoney(h.value) : "–", h ? fmtIdx(h.idx) : "–", h?.q || "", q ? fmtRatio(q.y) : "–",
+                     h ? fmtMoney(h.value) : "–", h ? fmtIdx(h.idx) : "–", h?.est ? "estimate" : h?.q || "", q ? fmtRatio(q.y) : "–",
                      ...(taxPts.length ? [tm.has(y) ? fmtTaxPct(tm.get(y).y) : "–"] : [])]) {
       r.insertCell().textContent = String(v);
     }
