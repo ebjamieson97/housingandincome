@@ -1,0 +1,8 @@
+" — Average, Median and Price Percentiles for Absorbed Homeowner and Condominium Units  "
+2000 Single
+1st 20%,2nd 40%,3rd 60%,4th 80%,Median,Average,Units,
+"155,000","180,000","210,000","270,000","195,000","225,996","6,759",
+
+Notes
+"CMA, CA and CSD definitions are based on 1996 Census Geography Definitions"
+Source,CMHC Market Absorption Survey

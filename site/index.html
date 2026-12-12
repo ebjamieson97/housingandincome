@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Income vs. Housing in Canadian Cities</title>
+<meta name="description" content="Explore how median income and housing costs have changed in Canadian cities, in raw dollars.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="explore">
+<header class="topbar">
+  <h1><span class="leaf" aria-hidden="true">🍁</span> Income vs. Housing</h1>
+  <p class="tag">Canadian cities, in raw dollars</p>
+  <a class="btn" href="methodology.html">Data &amp; methods</a>
+</header>
+
+<main class="layout">
+  <div id="map" class="map" role="region" aria-label="Map of Canada with eight cities"></div>
+
+  <section id="panel" class="panel viz-root" aria-live="polite">
+    <div id="empty" class="empty">
+      <h2>Pick a city</h2>
+      <div id="city-buttons" class="city-buttons"></div>
+    </div>
+
+    <div id="detail" hidden>
+      <div class="panel-head">
+        <span id="city-badge" class="badge" aria-hidden="true"></span>
+        <h2 id="city-name"></h2>
+        <button id="close" class="close" type="button" aria-label="Close city">✕</button>
+      </div>
+
+      <form id="filters" class="filters" onsubmit="return false">
+        <div class="group income">
+          <span class="group-name"><i></i>Income</span>
+          <select id="income-measure" aria-label="Income measure">
+            <option value="individual">Individual</option>
+            <option value="household">Household (census)</option>
+          </select>
+          <select id="age" class="ind" aria-label="Age group"></select>
+          <select id="gender" class="ind" aria-label="Gender"></select>
+          <select id="source" class="ind" aria-label="Income source"></select>
+        </div>
+        <div class="group housing">
+          <span class="group-name"><i></i>Housing</span>
+          <select id="housing-measure" aria-label="Housing measure"></select>
+          <select id="housing-sub" aria-label="Housing type"></select>
+        </div>
+        <div class="base-row">
+          <label for="base">Since <strong id="base-label"></strong></label>
+          <input id="base" type="range" min="0" max="0" step="1" value="0">
+        </div>
+      </form>
+
+      <div id="tiles" class="tiles"></div>
+      <p id="message" class="message" hidden></p>
+
+      <div class="chart-card">
+        <div id="chart" class="chart" tabindex="0" role="img"></div>
+        <div id="tooltip" class="tooltip" hidden></div>
+        <div class="chart-foot">
+          <button id="table-toggle" class="ghost small" type="button" aria-expanded="false">Show table</button>
+          <a href="methodology.html">About this data</a>
+        </div>
+        <div id="table-wrap" class="table-wrap" hidden></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">Data: Statistics Canada and CMHC, adapted; not endorsed by either. Map: Natural Earth.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>

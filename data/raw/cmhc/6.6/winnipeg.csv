@@ -1,0 +1,13 @@
+ — Historical Median Value of Owner-occupied Dwellings ($)  
+2006 to 2021
+,Single-Detached,Semi-Detached,Row,Duplex,Low-Rise Apt.,High-Rise Apt.,Other,Total,
+2006,"150,393","109,700","105,332","119,889","110,043","125,399","70,011","149,910",
+2011,"250,464","180,002","180,163","214,149","175,056","190,342","110,072","249,951",
+2016,"300,675","230,121","230,369","250,317","205,209","239,740","147,321","299,613",
+2021,"352,000","268,000","270,000","300,000","220,000","240,000","160,000","348,000",
+
+Notes
+"Other dwellings comprise other single-attached houses, mobile homes, and other movable dwellings."
+Low-rise refers to apartments in buildings with fewer than 5 storeys
+High-rise refers to apartments in buildings with 5 or more storeys
+Source,"CMHC, adapted from Statistics Canada (Census of Canada and National Household Survey)"

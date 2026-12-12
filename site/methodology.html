@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data &amp; methods · Income vs. Housing</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1><span class="leaf" aria-hidden="true">🍁</span> Data &amp; methods</h1>
+  <p class="tag">How the Income vs. Housing explorer is built</p>
+  <a class="btn" href="index.html">← Back to the map</a>
+</header>
+
+<main class="doc">
+
+<h2>What the charts show</h2>
+<p>Each chart compares a median income with a housing cost in one city. Both are in <strong>raw dollars</strong>: the
+  dollars people were actually paid and actually charged in each year, with no adjustment for inflation.</p>
+<p>Each line is divided by its own value in the year you choose, so both lines start at 100. If the housing line ends
+  above the income line, housing grew faster than income for that group. Inflation raises both lines alike, so
+  comparing them needs no inflation adjustment. Adjusting only one side, or both sides with different price
+  indexes, would distort the comparison.</p>
+<p>The three tiles above the chart compare the starting year with the latest year both series have. The third tile is
+  twelve months of rent as a share of the yearly income, or the home price as a multiple of it.</p>
+
+<h2>Where the data comes from</h2>
+<div class="card">
+<table>
+  <thead><tr><th>Series</th><th style="text-align:left">Source</th><th>Years</th></tr></thead>
+  <tbody>
+    <tr><td>Individual median income, by age group, gender and income source</td><td style="text-align:left">Statistics Canada, Table 11-10-0239-01</td><td>1976–2024</td></tr>
+    <tr><td>Household median income</td><td style="text-align:left">Census of Population, via CMHC</td><td>2006, 2011, 2016, 2021</td></tr>
+    <tr><td>Median and average rent, by bedrooms</td><td style="text-align:left">CMHC Rental Market Survey</td><td>1990–2026 (Montréal from 1998)</td></tr>
+    <tr><td>Average condo rent, by bedrooms</td><td style="text-align:left">CMHC Secondary Rental Market Survey</td><td>2007–2026</td></tr>
+    <tr><td>Median price of new homes</td><td style="text-align:left">CMHC Market Absorption Survey</td><td>1990–2022</td></tr>
+    <tr><td>Median home value, by dwelling type</td><td style="text-align:left">Census of Population, via CMHC</td><td>2006, 2011, 2016, 2021</td></tr>
+    <tr><td>Consumer Price Index, all items, Canada</td><td style="text-align:left">Statistics Canada, Table 18-10-0005-01</td><td>1976–2024</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The eight cities are the census metropolitan areas that Table 11-10-0239 covers: Québec, Montréal,
+  Ottawa–Gatineau, Toronto, Winnipeg, Calgary, Edmonton and Vancouver.</p>
+
+<h2>Getting income back into raw dollars</h2>
+<p>Statistics Canada publishes Table 11-10-0239 only in <em>2024 constant dollars</em>: every year's income has
+  already been adjusted for inflation. To make the table, Statistics Canada took each year's raw-dollar median and
+  multiplied it by the ratio of the 2024 Consumer Price Index (CPI) to that year's CPI. We undo that step:</p>
+<p class="formula">raw-dollar median in year Y = published value × CPI in year Y ÷ CPI in 2024</p>
+<p>For example, the table gives the 1976 median income of Toronto men aged 25 to 34 as $71,900 in 2024 dollars. The
+  CPI was 31.1 in 1976 and 160.9 in 2024, so the raw 1976 median is $71,900 × 31.1 ÷ 160.9 = <strong>$13,897</strong>.</p>
+
+<h3>Why this recovers the true figure</h3>
+<p>Adjusting for inflation multiplies every person's income in a given year by the same number. When every income is
+  multiplied by the same number, the middle income is multiplied by that number too. So the published median is
+  exactly the raw median times the CPI ratio, and dividing the ratio back out returns the raw median. This is
+  arithmetic, not a statistical estimate.</p>
+<p>Two things limit the precision:</p>
+<ul>
+  <li><strong>Rounding.</strong> Statistics Canada rounds the published values to the nearest $100. That is at most
+    $50 in 2024 dollars, or about 0.1% of a typical median. In 1976 dollars it is about $10.</li>
+  <li><strong>Which price index.</strong> The method assumes Statistics Canada used the annual all-items CPI for
+    Canada. The first check below confirms it.</li>
+</ul>
+
+<h2>How accurate is it? Two checks</h2>
+
+<h3>Check 1: two editions of the same table agree</h3>
+<p>Statistics Canada once published this same survey series in <em>2011</em> constant dollars (archived Table
+  11-10-0159, covering 1976–2011). If our method is right, converting the 2011-dollar edition and the 2024-dollar
+  edition back to raw dollars must give the same answer, even though the published numbers differ by about a third.</p>
+<div class="card">
+<table id="t-vintage">
+  <caption id="c-vintage"></caption>
+  <thead><tr><th>Year</th><th>CPI</th><th>2011-dollar edition</th><th>→ raw dollars</th><th>2024-dollar edition</th><th>→ raw dollars</th><th>Difference</th></tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<p class="result" id="r-vintage"></p>
+<p class="fine">The comparison covers the eight cities, five age groups (25–34 to 65+), three gender groups and the
+  years 1976–2005. It leaves out 2006–2011, which Statistics Canada revised after the 2011 edition, and the youngest
+  and all-ages groups, whose age cut-offs differ between the two editions.</p>
+
+<h3>Check 2: it matches income reported on tax returns</h3>
+<p>Statistics Canada's tax-filer table (11-10-0008) publishes median total income directly in raw dollars from 2000.
+  It is a separate source: it counts tax filers and their dependants with income, at any age, where Table 11-10-0239
+  comes from a household survey of people aged 15 or 16 and over. The two should be close but not identical.</p>
+<div class="card">
+<table id="t-tax">
+  <caption>Canada, median total income, all ages and genders</caption>
+  <thead><tr><th>Year</th><th>Published (2024 dollars)</th><th>→ raw dollars</th><th>Tax-filer table (raw dollars)</th><th>Difference</th></tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<p class="result" id="r-tax"></p>
+<div class="card">
+<table id="t-tax-geo">
+  <caption>Converted survey median compared with the tax-filer median, 2000–2023</caption>
+  <thead><tr><th>Area</th><th>Average difference</th><th>Lowest year</th><th>Highest year</th></tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<p>The city figures swing more from year to year than the national one. That is the survey's sampling error, covered
+  next, not an error in the conversion.</p>
+
+<h2>What the conversion cannot fix</h2>
+<ul>
+  <li><strong>Sampling error.</strong> The income figures come from a sample survey. Small groups, such as women aged
+    15 to 24 in one city, can jump several percent from one year to the next by chance. Statistics Canada grades each
+    figure from A (excellent) to E (use with caution); the grade shows when you hover over the chart and in the table.</li>
+  <li><strong>Survey changes.</strong> The series joins three surveys: the Survey of Consumer Finances (1976–1992),
+    the Survey of Labour and Income Dynamics (1993–2011) and the Canadian Income Survey (2012 on). Methods also
+    changed in 2021 and 2022.</li>
+  <li><strong>Definitions.</strong> Medians leave out people with no income. The youngest group was 16 to 24 before
+    2022 and is 15 to 24 since. "Men+" and "Women+" include non-binary people, following Statistics Canada.</li>
+</ul>
+
+<h2>Notes on the housing measures</h2>
+<ul>
+  <li><strong>Median and average rent</strong> cover purpose-built rental buildings with three or more units, measured
+    each October. They include long-time tenants as well as new leases. Where rent control applies, they rise more
+    slowly than the rents asked for vacant units. Grades a (excellent) to d (poor) come from CMHC.</li>
+  <li><strong>Average condo rent</strong> covers condominium apartments rented out by their owners. CMHC publishes
+    only an average for these.</li>
+  <li><strong>Median price of new homes</strong> covers newly built single and semi-detached homes sold in the year.
+    It does not cover resales. CMHC stopped the series after 2022.</li>
+  <li><strong>Median home value</strong> is each owner's own estimate of what their home would sell for, collected by
+    the census every five years.</li>
+  <li><strong>Household income</strong> from the census is for the calendar year before the census.</li>
+  <li><strong>Ottawa.</strong> Income covers all of Ottawa–Gatineau. Housing covers the Ontario part only.</li>
+  <li><strong>Boundaries.</strong> City boundaries follow the census definition of each period, so the area covered
+    grows over time.</li>
+</ul>
+<p>No open source publishes yearly median resale prices for these cities, so the explorer does not show them.</p>
+
+<h2>Licences</h2>
+<p class="fine">Adapted from Statistics Canada, Tables 11-10-0239-01, 11-10-0159-01, 11-10-0008-01 and 18-10-0005-01,
+  under the Statistics Canada Open Licence. This does not constitute an endorsement by Statistics Canada of this
+  product. Adapted from Canada Mortgage and Housing Corporation (CMHC), Housing Market Information Portal. This does
+  not constitute an endorsement by CMHC of this product. Province outlines: Natural Earth (public domain).
+  <span id="generated"></span></p>
+
+</main>
+
+<script>
+"use strict";
+const money = (v) => "$" + Math.round(v).toLocaleString("en-CA");
+const signed = (v, d) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
+function row(tbody, cells) {
+  const tr = tbody.insertRow();
+  for (const c of cells) tr.insertCell().textContent = c;
+}
+fetch("data/checks.json").then((r) => r.json()).then((d) => {
+  const v = d.vintages, t = d.tax_filers;
+  document.getElementById("c-vintage").textContent = v.example_label;
+  const b1 = document.querySelector("#t-vintage tbody");
+  for (const r of v.rows) {
+    row(b1, [r.year, r.cpi.toFixed(1), money(r.v2011), money(r.raw_from_2011), money(r.v2024), money(r.raw_from_2024),
+      (r.diff > 0 ? "+" : r.diff < 0 ? "−" : "") + "$" + Math.abs(r.diff)]);
+  }
+  const s = v.summary;
+  document.getElementById("r-vintage").textContent =
+    `Across all ${s.n.toLocaleString("en-CA")} figures that can be compared, the two editions differ by ` +
+    `${s.median_abs_pct}% at the median and ${s.max_abs_pct}% at most; ${s.share_within_half_pct}% agree within 0.5%. ` +
+    `That is the size of the rounding alone. It also confirms the price index: a different index would not bring ` +
+    `the two editions together.`;
+  const b2 = document.querySelector("#t-tax tbody");
+  for (const r of t.rows) row(b2, [r.year, money(r.constant_2024), money(r.converted), money(r.tax_filers), signed(r.diff_pct, 1)]);
+  const ca = t.by_geo[0];
+  const first = t.rows[0];
+  document.getElementById("r-tax").textContent =
+    `For Canada, the converted median stays within ${Math.max(Math.abs(ca.min_pct), Math.abs(ca.max_pct))}% of the ` +
+    `tax-filer median in every year from 2000 to 2023. Left unconverted, the ${first.year} figure ` +
+    `(${money(first.constant_2024)}) would be ${Math.round((first.constant_2024 / first.tax_filers - 1) * 100)}% too high.`;
+  const b3 = document.querySelector("#t-tax-geo tbody");
+  for (const g of t.by_geo) row(b3, [g.geo, signed(g.mean_pct, 1), signed(g.min_pct, 1), signed(g.max_pct, 1)]);
+});
+fetch("data/data.json").then((r) => r.json()).then((d) => {
+  document.getElementById("generated").textContent = `Data built ${d.generated}.`;
+});
+</script>
+</body>
+</html>

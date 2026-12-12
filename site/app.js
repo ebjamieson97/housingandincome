@@ -1,0 +1,520 @@
+"use strict";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const fmtMoney = (v) => "$" + Math.round(v).toLocaleString("en-CA");
+const fmtIdx = (v) => Math.round(v).toString();
+const fmtPct = (v) => (v >= 0 ? "+" : "") + Math.round(v) + "%";
+
+// Per-city look: badge colour, where the badge floats relative to the city's true position (px), label side.
+const CITY_STYLE = {
+  vancouver: { color: "#0a9e8a", dx: -22, dy: -30, side: "right" },
+  calgary:   { color: "#d63c3c", dx: 28, dy: 22, side: "right" },
+  edmonton:  { color: "#e87a16", dx: 24, dy: -28, side: "right" },
+  winnipeg:  { color: "#2c4a9e", dx: 0, dy: -36, side: "right" },
+  toronto:   { color: "#c2337a", dx: -30, dy: 32, side: "left" },
+  ottawa:    { color: "#2e9e44", dx: -36, dy: -32, side: "left" },
+  montreal:  { color: "#7b4fe0", dx: 34, dy: 34, side: "right" },
+  quebec:    { color: "#1f8fd6", dx: 30, dy: -32, side: "right" },
+};
+// Simple landmark glyphs, drawn on a 24x24 grid in white.
+const FILL = 'fill="#fff"', ST = 'fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"';
+const GLYPHS = {
+  // CN Tower
+  toronto: `<path ${FILL} d="M11.400 1.200h1.200v5.600h-1.200z"/><path ${FILL} d="M8.800 7.300c0-.7 1.400-1.200 3.200-1.200s3.200.5 3.200 1.200v1.500c0 .7-1.400 1.300-3.200 1.300s-3.200-.6-3.200-1.300z"/><path ${FILL} d="M10.900 9.800h2.200l1.700 12.700H9.200z"/>`,
+  // Peace Tower
+  ottawa: `<path ${FILL} d="M12 1.5l3 6.5H9z"/><path ${FILL} fill-rule="evenodd" d="M9.3 8.6h5.4v13.9H9.3zM12 10.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4z"/><path ${FILL} d="M4.6 17h3.8v5.5H4.6zM15.6 17h3.8v5.5h-3.8z"/>`,
+  // Olympic Stadium
+  montreal: `<path ${FILL} d="M21.5 21.5h-5L8.4 4.4l2.2-.9z"/><path ${FILL} d="M1.5 18.6c0-1.8 3.3-3.2 7.4-3.2 2 0 3.800.3 5.100.9l2.300 5.200H5.200C2.900 20.900 1.500 19.800 1.500 18.600z"/><path ${ST} stroke-width=".8" d="M9.3 4.600L3.800 15.800M9.300 4.600l-.6 10.600"/>`,
+  // Château Frontenac
+  quebec: `<path ${FILL} d="M12 1.8l3.6 7.4H8.4z"/><path ${FILL} d="M9 9.8h6v12.7H9z"/><path ${FILL} d="M5.6 9.2l2.6 4.6H3zM3.6 14.4h4.6v8.1H3.6z"/><path ${FILL} d="M18.4 9.2l2.6 4.6h-5.2zM15.8 14.4h4.6v8.1h-4.6z"/>`,
+  // Esplanade Riel bridge
+  winnipeg: `<path ${FILL} d="M2.2 13.800c0-1.300.7-2.400 1.800-3 .5-2.700 2.800-4.700 5.600-4.700 1.900 0 3.500.8 4.700 1.900 2.300.2 4.500.9 5.900 2.200 1 .9 1.400 2.200 1.400 3.500v2.800h-1.100l-.5-1.800c-.3.4-.7.700-1.100 1l.5 4.800h-1.900l-.9-4.100c-1.400.3-2.900.3-4.300.1l-.5 4h-1.900l-.4-4.900c-.8-.4-1.500-1-2-1.700l-1.500 1.500c-.6.600-1.500.7-2.200.2l-1-.7c-.4-.3-.6-.7-.6-1.100z"/>`,
+  // Cowboy hat
+  calgary: `<path ${FILL} d="M1.5 15.2c2.4 3.6 6.4 5.3 10.5 5.3s8.1-1.7 10.5-5.3c-2.6 1.6-6.4 2.4-10.5 2.4S4.1 16.8 1.5 15.2z"/><path ${FILL} d="M6.6 15.6C6.4 10 7.4 5 9.4 5c1 0 1.6 1 2.6 1s1.6-1 2.6-1c2 0 3 5 2.8 10.6-1.6.5-3.4.8-5.4.8s-3.8-.3-5.4-.8z"/>`,
+  // Oil derrick
+  edmonton: `<path ${ST} stroke-width="1.5" d="M7 22L11 4h2l4 18M8.3 16h7.4M9.4 11h5.2M8.3 16l6.3-5M15.7 16L9.4 11M6 22h12M10.5 4V2h3v2"/>`,
+  // Mountains and sea
+  vancouver: `<path ${FILL} d="M1.5 17L8 5.5l3.4 5.2L14.5 7l8 10z"/><path ${ST} stroke-width="1.5" d="M2 20.6c1.7-1.6 3.3-1.6 5 0s3.3 1.6 5 0 3.3-1.6 5 0 3.3 1.6 5 0"/>`,
+};
+const glyphSvg = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPHS[id]}</svg>`;
+// Pastel fills, chosen so neighbouring provinces differ. Decorative only.
+const PROVINCE_CLASS = { BC: "a", AB: "b", SK: "c", MB: "d", ON: "e", QC: "c", NB: "d", NS: "b", PE: "e", NL: "a", YT: "d", NT: "e", NU: "f" };
+
+let DATA = null;
+let CANADA = null;
+let map = null;
+const markers = {};
+
+const state = {
+  city: null,
+  incomeMeasure: "individual",
+  source: "Total income",
+  age: "15 years and over",
+  gender: "Total - Gender",
+  housing: "rent_median",
+  sub: "2br",
+  base: null,
+};
+
+// ---------- helpers ----------
+function el(tag, attrs = {}, text) {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function option(sel, value, label) {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = label;
+  sel.appendChild(o);
+}
+function measureById(id) { return DATA.housing.measures.find((m) => m.id === id); }
+function cityById(id) { return DATA.cities.find((c) => c.id === id); }
+function toMap(arr) {
+  const m = new Map();
+  for (const [y, v, q] of arr || []) if (v != null) m.set(y, { v, q: q || "" });
+  return m;
+}
+function ageLabel(id) { return DATA.income.ages.find((a) => a.id === id)?.label ?? id; }
+function genderLabel(id) { return DATA.income.genders.find((g) => g.id === id)?.label ?? id; }
+
+function incomeSeries() {
+  if (state.incomeMeasure === "household") {
+    return toMap((DATA.income.census_household[state.city] || []).map(([y, v]) => [y, v, ""]));
+  }
+  const key = `${state.source}|${state.age}|${state.gender}`;
+  return toMap((DATA.income.series[state.city] || {})[key]);
+}
+function housingSeries() {
+  return toMap((DATA.housing.series[state.city] || {})[`${state.housing}|${state.sub}`]);
+}
+function incomeName() {
+  if (state.incomeMeasure === "household") return "Median household income";
+  const who = [];
+  if (state.gender !== "Total - Gender") who.push(genderLabel(state.gender).toLowerCase());
+  if (state.age !== "15 years and over") who.push("aged " + ageLabel(state.age));
+  const src = state.source === "Employment income" ? "employment income" : "income";
+  return `Median ${src}${who.length ? ", " + who.join(" ") : ""}`;
+}
+function housingName() {
+  const m = measureById(state.housing);
+  const sub = m.subs.find((s) => s.id === state.sub);
+  return `${m.label}, ${sub.label.toLowerCase()}`;
+}
+
+// ---------- URL state ----------
+function writeHash() {
+  if (!state.city) { history.replaceState(null, "", location.pathname); return; }
+  const p = new URLSearchParams({
+    city: state.city, inc: state.incomeMeasure, src: state.source, age: state.age, gender: state.gender,
+    housing: state.housing, sub: state.sub, base: state.base ?? "",
+  });
+  history.replaceState(null, "", "#" + p.toString());
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.get("city") || !cityById(p.get("city"))) return;
+  state.city = p.get("city");
+  if (p.get("inc")) state.incomeMeasure = p.get("inc");
+  if (p.get("src")) state.source = p.get("src");
+  if (p.get("age")) state.age = p.get("age");
+  if (p.get("gender")) state.gender = p.get("gender");
+  if (p.get("housing") && measureById(p.get("housing"))) state.housing = p.get("housing");
+  if (p.get("sub")) state.sub = p.get("sub");
+  if (p.get("base")) state.base = Number(p.get("base"));
+}
+
+// ---------- map ----------
+// The map is drawn from pre-projected province outlines (see scripts/build_map.py), so it shows Canada only.
+function initMap() {
+  const [[x0, y0], [x1, y1]] = CANADA.bounds;
+  const bounds = L.latLngBounds([y0, x0], [y1, x1]);
+  map = L.map("map", { crs: L.CRS.Simple, zoomSnap: 0.1, zoomDelta: 0.5, minZoom: -3, maxZoom: 3, maxBoundsViscosity: 0.8 });
+  map.attributionControl.setPrefix(false).addAttribution("Natural Earth");
+  map.fitBounds(bounds); // the view must be set before markers have elements
+  L.geoJSON(CANADA.provinces, {
+    interactive: false,
+    style: (f) => ({ className: "prov prov-" + (PROVINCE_CLASS[f.properties.id] || "a"), fillOpacity: 1 }),
+  }).addTo(map);
+  for (const c of DATA.cities) {
+    const st = CITY_STYLE[c.id];
+    const [x, y] = CANADA.cities[c.id];
+    const k = Math.max(0, 1 - 19 / Math.hypot(st.dx, st.dy)); // stop the stem at the badge's edge
+    const html =
+      `<div class="pin" data-city="${c.id}" style="--city:${st.color};--dx:${st.dx}px;--dy:${st.dy}px">` +
+      `<svg class="stem" viewBox="-60 -60 120 120"><line x1="0" y1="0" x2="${(st.dx * k).toFixed(1)}" y2="${(st.dy * k).toFixed(1)}"/><circle r="3.5"/></svg>` +
+      `<button class="pin-btn" type="button" aria-label="${c.name}">${glyphSvg(c.id)}</button>` +
+      `<span class="pin-label ${st.side}">${c.name}</span></div>`;
+    const m = L.marker([y, x], { icon: L.divIcon({ className: "", html, iconSize: [0, 0] }), keyboard: false }).addTo(map);
+    m.getElement().querySelector(".pin-btn").addEventListener("click", () => selectCity(c.id));
+    markers[c.id] = m;
+  }
+  const fit = () => {
+    map.fitBounds(bounds, { padding: [6, 6] });
+    map.setMinZoom(map.getBoundsZoom(bounds) - 0.3);
+    map.setMaxBounds(bounds.pad(0.35));
+  };
+  fit();
+  window.addEventListener("resize", fit);
+}
+function highlightMarker() {
+  for (const [id, m] of Object.entries(markers)) {
+    m.getElement().querySelector(".pin").classList.toggle("on", id === state.city);
+    m.setZIndexOffset(id === state.city ? 1000 : 0);
+  }
+}
+
+// ---------- controls ----------
+function initControls() {
+  for (const a of DATA.income.ages) option($("age"), a.id, a.label);
+  for (const g of DATA.income.genders) option($("gender"), g.id, g.label);
+  for (const s of DATA.income.income_sources) option($("source"), s.id, s.label);
+  for (const m of DATA.housing.measures) option($("housing-measure"), m.id, m.label);
+
+  const btns = $("city-buttons");
+  for (const c of DATA.cities) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.setProperty("--city", CITY_STYLE[c.id].color);
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.innerHTML = glyphSvg(c.id);
+    b.append(badge, document.createTextNode(c.name));
+    b.addEventListener("click", () => selectCity(c.id));
+    btns.appendChild(b);
+  }
+
+  $("income-measure").addEventListener("change", (e) => { state.incomeMeasure = e.target.value; render(); });
+  $("age").addEventListener("change", (e) => { state.age = e.target.value; render(); });
+  $("gender").addEventListener("change", (e) => { state.gender = e.target.value; render(); });
+  $("source").addEventListener("change", (e) => { state.source = e.target.value; render(); });
+  $("housing-measure").addEventListener("change", (e) => {
+    state.housing = e.target.value;
+    const m = measureById(state.housing);
+    if (!m.subs.some((s) => s.id === state.sub)) state.sub = m.default_sub;
+    render();
+  });
+  $("housing-sub").addEventListener("change", (e) => { state.sub = e.target.value; render(); });
+  $("base").addEventListener("input", (e) => {
+    state.base = Number(e.target.dataset.years.split(",")[Number(e.target.value)]);
+    render();
+  });
+  $("close").addEventListener("click", () => { state.city = null; render(); });
+  $("table-toggle").addEventListener("click", () => {
+    const wrap = $("table-wrap");
+    wrap.hidden = !wrap.hidden;
+    $("table-toggle").textContent = wrap.hidden ? "Show table" : "Hide table";
+    $("table-toggle").setAttribute("aria-expanded", String(!wrap.hidden));
+  });
+}
+
+function selectCity(id) {
+  state.city = id;
+  render();
+}
+
+function syncControls() {
+  $("income-measure").value = state.incomeMeasure;
+  $("age").value = state.age;
+  $("gender").value = state.gender;
+  $("source").value = state.source;
+  const ind = state.incomeMeasure === "individual";
+  for (const sel of document.querySelectorAll(".filters select.ind")) sel.disabled = !ind;
+  const hs = DATA.housing.series[state.city] || {};
+  const hasData = (mid) => Object.keys(hs).some((k) => k.startsWith(mid + "|"));
+  for (const o of $("housing-measure").options) {
+    const m0 = measureById(o.value);
+    o.disabled = !hasData(o.value);
+    o.textContent = m0.label + (o.disabled ? " (no data for this city)" : "");
+  }
+  if (!hasData(state.housing)) {
+    state.housing = DATA.housing.measures.find((m0) => hasData(m0.id))?.id ?? state.housing;
+    state.sub = measureById(state.housing).default_sub;
+  }
+  $("housing-measure").value = state.housing;
+  const sub = $("housing-sub");
+  sub.replaceChildren();
+  const m = measureById(state.housing);
+  for (const s of m.subs) {
+    if (hs[`${m.id}|${s.id}`]?.length) option(sub, s.id, s.label);
+  }
+  if (![...sub.options].some((o) => o.value === state.sub)) state.sub = sub.options[0]?.value ?? m.default_sub;
+  sub.value = state.sub;
+}
+
+// ---------- render ----------
+function render() {
+  highlightMarker();
+  writeHash();
+  if (!state.city) {
+    $("empty").hidden = false;
+    $("detail").hidden = true;
+    return;
+  }
+  $("empty").hidden = true;
+  $("detail").hidden = false;
+  const city = cityById(state.city);
+  $("panel").style.setProperty("--city", CITY_STYLE[city.id].color);
+  $("city-name").textContent = city.name;
+  $("city-badge").innerHTML = glyphSvg(city.id);
+  syncControls();
+
+  const inc = incomeSeries();
+  const hou = housingSeries();
+  const common = [...inc.keys()].filter((y) => hou.has(y)).sort((a, b) => a - b);
+  const base = $("base");
+  const tiles = $("tiles");
+  const msg = $("message");
+  tiles.replaceChildren();
+  msg.hidden = true;
+
+  if (!common.length) {
+    base.disabled = true;
+    $("base-label").textContent = "–";
+    msg.textContent = "No years in common. Try another measure.";
+    msg.hidden = false;
+    drawChart(null);
+    $("table-wrap").replaceChildren();
+    return;
+  }
+  base.disabled = false;
+  if (state.base == null || !common.includes(state.base)) state.base = nearest(common, state.base ?? common[0]);
+  base.min = 0;
+  base.max = common.length - 1;
+  base.dataset.years = common.join(",");
+  base.value = common.indexOf(state.base);
+  $("base-label").textContent = state.base;
+  writeHash();
+
+  const b = state.base;
+  const incBase = inc.get(b).v;
+  const houBase = hou.get(b).v;
+  const toIdx = (m, bv) => [...m.entries()].filter(([y]) => y >= b).sort((x, y) => x[0] - y[0])
+    .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100 }));
+  const incPts = toIdx(inc, incBase);
+  const houPts = toIdx(hou, houBase);
+
+  // Tiles compare the base year with the latest year both series share.
+  const last = common[common.length - 1];
+  const m = measureById(state.housing);
+  const incLast = inc.get(last).v, houLast = hou.get(last).v;
+  if (last === b) {
+    msg.textContent = `${b} is the latest year with both series. Pick an earlier year.`;
+    msg.hidden = false;
+  } else {
+    tiles.append(
+      tile("Income", "var(--series-1)", fmtPct((incLast / incBase - 1) * 100), `${fmtMoney(incBase)} → ${fmtMoney(incLast)}`),
+      tile(shortHousing(), "var(--series-2)", fmtPct((houLast / houBase - 1) * 100), `${fmtMoney(houBase)} → ${fmtMoney(houLast)}`),
+      m.kind === "rent"
+        ? tile("Yearly rent ÷ income", null, `${Math.round(houBase * 12 / incBase * 100)}% → ${Math.round(houLast * 12 / incLast * 100)}%`, `${b} → ${last}`)
+        : tile("Price ÷ yearly income", null, `${(houBase / incBase).toFixed(1)}× → ${(houLast / incLast).toFixed(1)}×`, `${b} → ${last}`),
+    );
+  }
+
+  drawChart({ incPts, houPts, base: b, freqCensus: m.freq === "census" || state.incomeMeasure === "household" });
+  drawTable(incPts, houPts);
+}
+
+function shortHousing() {
+  const m = measureById(state.housing);
+  return m.kind === "rent" ? "Rent" : m.freq === "census" ? "Home value" : "New-home price";
+}
+function tile(label, color, value, sub) {
+  const t = document.createElement("div");
+  t.className = "tile";
+  const k = document.createElement("div");
+  k.className = "k";
+  if (color) { const i = document.createElement("i"); i.style.background = color; k.appendChild(i); }
+  k.appendChild(document.createTextNode(label));
+  const v = document.createElement("div");
+  v.className = "v";
+  v.textContent = value;
+  const s = document.createElement("div");
+  s.className = "s";
+  s.textContent = sub;
+  t.append(k, v, s);
+  return t;
+}
+function nearest(arr, y) { return arr.reduce((best, v) => (Math.abs(v - y) < Math.abs(best - y) ? v : best), arr[0]); }
+
+// ---------- chart ----------
+function niceTicks(lo, hi, count = 5) {
+  const span = hi - lo || 1;
+  const step0 = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => span / s <= count) || 10 * mag;
+  const start = Math.floor(lo / step) * step;
+  const ticks = [];
+  for (let v = start; v <= hi + step * 0.5; v += step) ticks.push(Math.round(v * 100) / 100);
+  return ticks;
+}
+
+let chartCtx = null;
+
+function drawChart(d) {
+  const host = $("chart");
+  host.replaceChildren();
+  const W = 520, H = 350, M = { t: 26, r: 92, b: 28, l: 40 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+  host.appendChild(svg);
+  if (!d) {
+    svg.appendChild(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "message" }, "No overlapping years"));
+    host.setAttribute("aria-label", "No data to chart");
+    chartCtx = null;
+    return;
+  }
+  const series = [
+    { name: incomeName(), short: "Income", pts: d.incPts, color: "var(--series-1)" },
+    { name: housingName(), short: measureById(state.housing).kind === "rent" ? "Rent" : "Price", pts: d.houPts, color: "var(--series-2)" },
+  ];
+  const years = [...new Set(series.flatMap((s) => s.pts.map((p) => p.year)))].sort((a, b) => a - b);
+  const x0 = d.base, x1 = Math.max(years[years.length - 1], d.base + 1);
+  const vals = series.flatMap((s) => s.pts.map((p) => p.idx));
+  const ticksY = niceTicks(Math.min(100, ...vals), Math.max(100, ...vals));
+  const y0 = ticksY[0], y1 = ticksY[ticksY.length - 1];
+  const X = (y) => M.l + ((y - x0) / (x1 - x0)) * (W - M.l - M.r);
+  const Y = (v) => H - M.b - ((v - y0) / (y1 - y0)) * (H - M.t - M.b);
+
+  const grid = el("g", { class: "grid" });
+  for (const t of ticksY) {
+    grid.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), class: t === 100 ? "base" : "" }));
+    svg.appendChild(el("text", { x: M.l - 6, y: Y(t) + 4, "text-anchor": "end", class: "tick" }, String(t)));
+  }
+  svg.insertBefore(grid, svg.firstChild);
+  const span = x1 - x0;
+  const stepX = span <= 6 ? 1 : span <= 12 ? 2 : span <= 30 ? 5 : 10;
+  for (let yr = Math.ceil(x0 / stepX) * stepX; yr <= x1; yr += stepX) {
+    svg.appendChild(el("text", { x: X(yr), y: H - 8, "text-anchor": "middle", class: "tick" }, String(yr)));
+  }
+  if (Math.ceil(x0 / stepX) * stepX !== x0) {
+    svg.appendChild(el("text", { x: X(x0), y: H - 8, "text-anchor": "middle", class: "tick" }, String(x0)));
+  }
+  svg.appendChild(el("text", { x: 0, y: 10, class: "axis-title" }, `Index, ${d.base} = 100`));
+
+  const ends = [];
+  for (const s of series) {
+    if (!s.pts.length) continue;
+    const path = s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.idx).toFixed(1)}`).join("");
+    svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
+    if (d.freqCensus || s.pts.length <= 12) {
+      for (const p of s.pts) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.idx), r: 4, fill: s.color, class: "dot" }));
+    }
+    const lp = s.pts[s.pts.length - 1];
+    ends.push({ s, x: X(lp.year), y: Y(lp.idx), text: `${s.short} ${fmtIdx(lp.idx)}` });
+  }
+  // Keep end labels from overlapping.
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
+  for (const e of ends) svg.appendChild(el("text", { x: e.x + 8, y: e.y + 4, class: "end-label" }, e.text));
+
+  const cross = el("line", { class: "crosshair", y1: M.t, y2: H - M.b, visibility: "hidden" });
+  svg.appendChild(cross);
+  const overlay = el("rect", { x: M.l, y: 0, width: W - M.l - M.r + 20, height: H, fill: "transparent" });
+  svg.appendChild(overlay);
+
+  const last = (s) => s.pts[s.pts.length - 1];
+  host.setAttribute("aria-label",
+    `${series[0].name} and ${series[1].name} in ${cityById(state.city).name}, indexed to ${d.base} = 100. ` +
+    series.filter((s) => s.pts.length).map((s) => `${s.name}: ${fmtIdx(last(s).idx)} in ${last(s).year}`).join("; ") +
+    ". Use left and right arrow keys to read values; a table is available below.");
+
+  chartCtx = { svg, X, years, series, cross, W, H, M, idx: null };
+  overlay.addEventListener("pointermove", (ev) => {
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let best = 0;
+    years.forEach((yr, i) => { if (Math.abs(X(yr) - loc.x) < Math.abs(X(years[best]) - loc.x)) best = i; });
+    showTip(best);
+  });
+  overlay.addEventListener("pointerleave", hideTip);
+}
+
+function showTip(i) {
+  const c = chartCtx;
+  if (!c) return;
+  c.idx = i;
+  const yr = c.years[i];
+  c.cross.setAttribute("x1", c.X(yr));
+  c.cross.setAttribute("x2", c.X(yr));
+  c.cross.setAttribute("visibility", "visible");
+  const tip = $("tooltip");
+  tip.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "yr";
+  head.textContent = String(yr);
+  tip.appendChild(head);
+  for (const s of c.series) {
+    const p = s.pts.find((q) => q.year === yr);
+    const row = document.createElement("div");
+    row.className = "row";
+    const key = document.createElement("i");
+    key.style.background = s.color;
+    const val = document.createElement("strong");
+    val.textContent = p ? fmtMoney(p.value) : "–";
+    const lab = document.createElement("span");
+    lab.textContent = p ? `${s.short} · index ${fmtIdx(p.idx)}${p.q ? " · grade " + p.q : ""}` : `${s.short} · no data`;
+    row.append(key, val, lab);
+    tip.appendChild(row);
+  }
+  tip.hidden = false;
+  const host = $("chart");
+  const scale = host.clientWidth / c.W;
+  let left = c.X(yr) * scale + 12;
+  if (left + tip.offsetWidth > host.clientWidth) left = c.X(yr) * scale - tip.offsetWidth - 12;
+  tip.style.left = left + "px";
+  tip.style.top = (host.offsetTop + 16) + "px";
+}
+function hideTip() {
+  if (!chartCtx) return;
+  chartCtx.cross.setAttribute("visibility", "hidden");
+  $("tooltip").hidden = true;
+}
+
+function drawTable(incPts, houPts) {
+  const years = [...new Set([...incPts, ...houPts].map((p) => p.year))].sort((a, b) => a - b);
+  const im = new Map(incPts.map((p) => [p.year, p]));
+  const hm = new Map(houPts.map((p) => [p.year, p]));
+  const t = document.createElement("table");
+  const head = t.createTHead().insertRow();
+  for (const h of ["Year", "Income", "Index", "Grade", "Housing", "Index", "Grade"]) {
+    const th = document.createElement("th");
+    th.textContent = h;
+    head.appendChild(th);
+  }
+  const body = t.createTBody();
+  for (const y of years) {
+    const r = body.insertRow();
+    const i = im.get(y), h = hm.get(y);
+    for (const v of [y, i ? fmtMoney(i.value) : "–", i ? fmtIdx(i.idx) : "–", i?.q || "",
+                     h ? fmtMoney(h.value) : "–", h ? fmtIdx(h.idx) : "–", h?.q || ""]) {
+      r.insertCell().textContent = String(v);
+    }
+  }
+  $("table-wrap").replaceChildren(t);
+}
+
+// ---------- boot ----------
+async function boot() {
+  [DATA, CANADA] = await Promise.all(["data/data.json", "data/canada.json"].map((u) => fetch(u).then((r) => r.json())));
+  initControls();
+  initMap();
+  readHash();
+  $("chart").addEventListener("keydown", (e) => {
+    if (!chartCtx) return;
+    const n = chartCtx.years.length;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const cur = chartCtx.idx ?? (e.key === "ArrowRight" ? -1 : n);
+      showTip(Math.max(0, Math.min(n - 1, cur + (e.key === "ArrowRight" ? 1 : -1))));
+    } else if (e.key === "Escape") hideTip();
+  });
+  $("chart").addEventListener("blur", hideTip);
+  render();
+}
+boot().catch((err) => {
+  console.error(err);
+  document.getElementById("panel").textContent = "Could not load the data. Serve this folder with a web server (see README).";
+});

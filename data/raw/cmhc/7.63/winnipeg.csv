@@ -1,0 +1,11 @@
+ — Historical Household Income - Average and Median ($)  
+2006 to 2021 Tenure - Total
+,Average Household Income Before Taxes,Median Household Income Before Taxes,Average Household Income After Taxes,Median Household Income After Taxes,
+2006,"64,533","51,314","52,801","44,049",
+2011,"74,733","59,980","61,981","52,212",
+2016,"89,975","70,750","73,239","60,874",
+2021,"102,300","83,000","83,700","71,500",
+
+Notes
+"Where band housing is present, total dwelling counts are larger than the sum of owned and rented dwellings."
+Source,"CMHC, adapted from Statistics Canada (Census of Canada and National Household Survey)"

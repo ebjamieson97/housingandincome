@@ -1,0 +1,197 @@
+{
+ "vintages": {
+  "example_label": "Toronto, men aged 25 to 34, median total income",
+  "cpi_2011": 119.9,
+  "cpi_2024": 160.9,
+  "rows": [
+   {
+    "year": 1976,
+    "cpi": 31.1,
+    "v2011": 53600.0,
+    "raw_from_2011": 13903,
+    "v2024": 71900.0,
+    "raw_from_2024": 13897,
+    "diff": -6,
+    "diff_pct": -0.04
+   },
+   {
+    "year": 1980,
+    "cpi": 44.0,
+    "v2011": 50300.0,
+    "raw_from_2011": 18459,
+    "v2024": 67500.0,
+    "raw_from_2024": 18459,
+    "diff": 0,
+    "diff_pct": -0.0
+   },
+   {
+    "year": 1985,
+    "cpi": 63.0,
+    "v2011": 44000.0,
+    "raw_from_2011": 23119,
+    "v2024": 59100.0,
+    "raw_from_2024": 23140,
+    "diff": 21,
+    "diff_pct": 0.09
+   },
+   {
+    "year": 1990,
+    "cpi": 78.4,
+    "v2011": 47100.0,
+    "raw_from_2011": 30798,
+    "v2024": 63200.0,
+    "raw_from_2024": 30795,
+    "diff": -3,
+    "diff_pct": -0.01
+   },
+   {
+    "year": 1995,
+    "cpi": 87.6,
+    "v2011": 40300.0,
+    "raw_from_2011": 29444,
+    "v2024": 54100.0,
+    "raw_from_2024": 29454,
+    "diff": 11,
+    "diff_pct": 0.04
+   },
+   {
+    "year": 2000,
+    "cpi": 95.4,
+    "v2011": 44100.0,
+    "raw_from_2011": 35089,
+    "v2024": 59200.0,
+    "raw_from_2024": 35101,
+    "diff": 12,
+    "diff_pct": 0.03
+   },
+   {
+    "year": 2005,
+    "cpi": 107.0,
+    "v2011": 43300.0,
+    "raw_from_2011": 38641,
+    "v2024": 58100.0,
+    "raw_from_2024": 38637,
+    "diff": -4,
+    "diff_pct": -0.01
+   }
+  ],
+  "summary": {
+   "n": 3574,
+   "median_abs_pct": 0.08,
+   "p95_abs_pct": 0.26,
+   "max_abs_pct": 0.74,
+   "share_within_half_pct": 99.9
+  }
+ },
+ "tax_filers": {
+  "rows": [
+   {
+    "year": 2000,
+    "constant_2024": 36100.0,
+    "converted": 21404,
+    "tax_filers": 21600,
+    "diff_pct": -0.9
+   },
+   {
+    "year": 2005,
+    "constant_2024": 37700.0,
+    "converted": 25071,
+    "tax_filers": 25400,
+    "diff_pct": -1.3
+   },
+   {
+    "year": 2010,
+    "constant_2024": 39400.0,
+    "converted": 28528,
+    "tax_filers": 29250,
+    "diff_pct": -2.5
+   },
+   {
+    "year": 2015,
+    "constant_2024": 42000.0,
+    "converted": 33047,
+    "tax_filers": 33920,
+    "diff_pct": -2.6
+   },
+   {
+    "year": 2020,
+    "constant_2024": 46600.0,
+    "converted": 39678,
+    "tax_filers": 40630,
+    "diff_pct": -2.3
+   },
+   {
+    "year": 2023,
+    "constant_2024": 46300.0,
+    "converted": 45207,
+    "tax_filers": 45000,
+    "diff_pct": 0.5
+   }
+  ],
+  "by_geo": [
+   {
+    "geo": "Canada",
+    "years": 24,
+    "mean_pct": -1.2,
+    "min_pct": -3.1,
+    "max_pct": 0.5
+   },
+   {
+    "geo": "Québec",
+    "years": 24,
+    "mean_pct": -0.8,
+    "min_pct": -6.7,
+    "max_pct": 6.5
+   },
+   {
+    "geo": "Montréal",
+    "years": 24,
+    "mean_pct": -0.4,
+    "min_pct": -5.2,
+    "max_pct": 7.2
+   },
+   {
+    "geo": "Ottawa",
+    "years": 16,
+    "mean_pct": -3.2,
+    "min_pct": -8.5,
+    "max_pct": 4.1
+   },
+   {
+    "geo": "Toronto",
+    "years": 24,
+    "mean_pct": -0.9,
+    "min_pct": -6.7,
+    "max_pct": 6.0
+   },
+   {
+    "geo": "Winnipeg",
+    "years": 24,
+    "mean_pct": -1.8,
+    "min_pct": -6.1,
+    "max_pct": 2.7
+   },
+   {
+    "geo": "Calgary",
+    "years": 24,
+    "mean_pct": -2.1,
+    "min_pct": -9.8,
+    "max_pct": 5.3
+   },
+   {
+    "geo": "Edmonton",
+    "years": 24,
+    "mean_pct": -1.8,
+    "min_pct": -7.0,
+    "max_pct": 1.8
+   },
+   {
+    "geo": "Vancouver",
+    "years": 24,
+    "mean_pct": -1.1,
+    "min_pct": -6.7,
+    "max_pct": 2.0
+   }
+  ]
+ }
+}

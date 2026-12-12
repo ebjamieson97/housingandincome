@@ -1,0 +1,8 @@
+" — Average, Median and Price Percentiles for Absorbed Homeowner and Condominium Units  "
+2000 Semi-detached
+1st 20%,2nd 40%,3rd 60%,4th 80%,Median,Average,Units,
+"155,000","180,000","216,000","260,000","190,000","215,875",596,
+
+Notes
+"CMA, CA and CSD definitions are based on 1996 Census Geography Definitions"
+Source,CMHC Market Absorption Survey
