@@ -552,7 +552,7 @@ function filled(m) {
 // a home at that year's price. Past the last year of a series its trend stands in (`trend` marks those years).
 // The run stops the year the savings get there (`hit`), after a century, or at a hole in the data (`gap`).
 function savePath(s, inc, rent, price) {
-  const I = trend(inc, s), R = trend(rent, s), P = trend(price, s), M = DATA.mortgage;
+  const I = trend(inc), R = trend(rent), P = trend(price), M = DATA.mortgage;
   const at = (T, m, y) => m.get(y) || (y > T.last ? { v: T.at(y), q: "", est: true } : null);
   const out = { pts: [], hit: null, gap: false, end: Math.min(I.last, R.last) };
   let saved = 0;
@@ -572,11 +572,13 @@ function savePath(s, inc, rent, price) {
   }
   return out;
 }
-// A series carried past its last year on a straight line: the least-squares slope of its years from
-// `from` on (its last five at least), continued from the last actual value.
-function trend(m, from) {
+// A series carried past its last year on a straight line: the least-squares slope of its years 2010 to 2020
+// (its last eleven if it has fewer than two of those), continued from the last actual value.
+// Every starting year gets the same future this way.
+function trend(m) {
   const ys = [...m.keys()].sort((a, b) => a - b), last = ys[ys.length - 1];
-  const fit = ys.filter((y) => y >= Math.min(from, last - 4));
+  let fit = ys.filter((y) => y >= 2010 && y <= 2020);
+  if (fit.length < 2) fit = ys.filter((y) => y >= last - 10);
   const mx = fit.reduce((s, y) => s + y, 0) / fit.length, my = fit.reduce((s, y) => s + m.get(y).v, 0) / fit.length;
   const den = fit.reduce((s, y) => s + (y - mx) ** 2, 0);
   const slope = den ? fit.reduce((s, y) => s + (y - mx) * (m.get(y).v - my), 0) / den : 0;
@@ -631,7 +633,7 @@ function renderSave() {
   const pts = all.filter((p) => p.year <= stop);
   const now = real ? hit : lastP || pts[pts.length - 1]; // the tiles stay on actual figures
   const yrs = (n) => n + (n === 1 ? " year" : " years");
-  if (hit && !real) $("chart-note").textContent += " Dashed: estimates, with income, rent and the home price continued on their trends.";
+  if (hit && !real) $("chart-note").textContent += " Dashed: estimates, with income, rent and the home price continued on their 2010–2020 trend.";
   tiles.append(
     !lastP ? tile("Time to save", "var(--city)", "–", `no price from ${b} on`)
       : real ? tile("Time to save", "var(--city)", yrs(hit.year - b + 1), `${b} → ${hit.year}`)
@@ -692,18 +694,20 @@ function drawStarts() {
   host.replaceChildren();
   tip.hidden = true;
   if (!d.length || !host.clientWidth) return;
-  const cap = 4 * Math.min(...d.map((s) => s.n)), cut = (s) => s.n > cap;
+  // Bars over four times the shortest are cut short. If no starting year ever gets there, all of them are.
+  const fin = d.map((s) => s.n).filter(Number.isFinite);
+  const cap = fin.length ? 4 * Math.min(...fin) : 0, cut = (s) => s.n > cap;
   const W = Math.max(240, Math.floor(host.clientWidth)), H = 170, M = { t: d.some(cut) ? 42 : 8, r: 10, b: 24, l: 30 };
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true" });
   host.appendChild(svg);
   const first = d[0].start, count = d[d.length - 1].start - first + 1;
   const bw = (W - M.l - M.r) / count, w = Math.max(2, Math.min(24, bw - 2));
-  const top = Math.max(...d.filter((s) => !cut(s)).map((s) => s.n));
+  const top = Math.max(1, ...d.filter((s) => !cut(s)).map((s) => s.n));
   const step = [1, 2, 5, 10, 20].find((s) => top / s <= 4) || 50, yMax = Math.ceil(top / step) * step;
   const cx = (yr) => M.l + (yr - first + 0.5) * bw;
   const Y = (v) => H - M.b - (v / yMax) * (H - M.t - M.b);
   const grid = el("g", { class: "grid" });
-  for (let t = 0; t <= yMax; t += step) {
+  for (let t = 0; t <= (fin.length ? yMax : 0); t += step) {
     grid.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), class: t ? "" : "base" }));
     svg.appendChild(el("text", { x: M.l - 6, y: Y(t) + 4, "text-anchor": "end", class: "tick" }, String(t)));
   }
