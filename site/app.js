@@ -208,10 +208,12 @@ function initControls() {
     $("view-" + v).addEventListener("click", () => { state.view = v; render(); });
   }
   let resizeTimer = null;
-  window.addEventListener("resize", () => {
+  new ResizeObserver(() => {
+    const w = Math.max(300, Math.floor($("chart").clientWidth));
+    if (!state.city || !$("chart").clientWidth || w === drawnWidth) return;
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (state.city) drawChart(lastChart); }, 120);
-  });
+    resizeTimer = setTimeout(() => drawChart(lastChart), 60);
+  }).observe($("chart"));
   $("table-toggle").addEventListener("click", () => {
     const wrap = $("table-wrap");
     wrap.hidden = !wrap.hidden;
@@ -372,21 +374,28 @@ function niceTicks(lo, hi, count = 5) {
   const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => span / s <= count) || 10 * mag;
   const start = Math.floor(lo / step) * step;
   const ticks = [];
-  for (let v = start; v <= hi + step * 0.5; v += step) ticks.push(Math.round(v * 100) / 100);
+  // Always end on a tick at or above the highest value, so no line leaves the plot.
+  for (let v = start; ; v += step) {
+    ticks.push(Math.round(v * 100) / 100);
+    if (v >= hi) break;
+  }
   return ticks;
 }
 
 let chartCtx = null;
 let lastChart = null;
+let drawnWidth = 0;
 
 function drawChart(d) {
   const host = $("chart");
   host.replaceChildren();
   hideTip();
-  // Draw at the element's real width so text stays at its true size.
-  const W = Math.max(320, host.clientWidth || 520);
-  const H = Math.round(Math.min(420, Math.max(260, W * 0.58)));
-  const M = { t: 26, r: 96, b: 28, l: 44 };
+  // Draw at the element's real width so text stays at its true size. CSS caps the SVG at the container's width.
+  const W = Math.max(300, Math.floor(host.clientWidth) || 520);
+  // Shorter on short screens, so the chart fits without scrolling where it can.
+  const H = Math.round(Math.max(220, Math.min(400, W * 0.56, window.innerHeight - 490)));
+  const M = { t: 34, r: 112, b: 30, l: 48 };
+  drawnWidth = W;
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true" });
   host.appendChild(svg);
   if (!d) {
@@ -430,28 +439,42 @@ function drawChart(d) {
   if (Math.ceil(x0 / stepX) * stepX !== x0) {
     svg.appendChild(el("text", { x: X(x0), y: H - 8, "text-anchor": "middle", class: "tick" }, String(x0)));
   }
-  svg.appendChild(el("text", { x: 0, y: 10, class: "axis-title" },
+  svg.appendChild(el("text", { x: 2, y: 13, class: "axis-title" },
     ratio ? series[0].name : `Index, ${d.base} = 100`));
 
   const ends = [];
   for (const s of series) {
     if (!s.pts.length) continue;
     const path = s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
+    if (ratio) {
+      // Soft fill under the single ratio line, down to zero.
+      const f = s.pts[0], l = s.pts[s.pts.length - 1];
+      svg.appendChild(el("path", { d: `${path}L${X(l.year).toFixed(1)},${Y(0)}L${X(f.year).toFixed(1)},${Y(0)}Z`, class: "area", fill: s.color }));
+    }
     svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
     if (d.freqCensus || s.pts.length <= 12) {
-      for (const p of s.pts) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.y), r: 4, fill: s.color, class: "dot" }));
+      for (const p of s.pts.slice(0, -1)) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.y), r: 5, fill: s.color, class: "dot" }));
     }
     const lp = s.pts[s.pts.length - 1];
+    svg.appendChild(el("circle", { cx: X(lp.year), cy: Y(lp.y), r: 7, fill: s.color, class: "end-dot" }));
     ends.push({ x: X(lp.year), y: Y(lp.y), text: `${s.short} ${fmtY(lp.y)}`.trim() });
   }
-  // Keep end labels from overlapping.
-  ends.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
-  for (const e of ends) svg.appendChild(el("text", { x: e.x + 8, y: e.y + 4, class: "end-label" }, e.text));
+  // End labels sit in white pills, like the city labels on the map. Keep them apart and inside the plot.
+  for (const e of ends) e.ly = Math.min(Math.max(e.y, M.t + 4), H - M.b - 4);
+  ends.sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < ends.length; i++) if (ends[i].ly - ends[i - 1].ly < 26) ends[i].ly = ends[i - 1].ly + 26;
+  const lx = Math.max(...ends.map((e) => e.x)); // all pills start right of the last point
+  for (const e of ends) {
+    e.x = lx; e.y = e.ly;
+    const text = el("text", { x: e.x + 22, y: e.y + 4.5, class: "end-label" }, e.text);
+    svg.appendChild(text);
+    const w = text.getComputedTextLength();
+    svg.insertBefore(el("rect", { x: e.x + 13, y: e.y - 11, width: w + 18, height: 22, rx: 11, class: "pill" }), text);
+  }
 
   const cross = el("line", { class: "crosshair", y1: M.t, y2: H - M.b, visibility: "hidden" });
   svg.appendChild(cross);
-  const overlay = el("rect", { x: M.l, y: 0, width: W - M.l - M.r + 20, height: H, fill: "transparent" });
+  const overlay = el("rect", { x: M.l, y: 0, width: W - M.l - M.r + 12, height: H, fill: "transparent" });
   svg.appendChild(overlay);
 
   const last = (s) => s.pts[s.pts.length - 1];
@@ -518,7 +541,7 @@ function showTip(i) {
   let left = host.offsetLeft + c.X(yr) + 12;
   if (left + tip.offsetWidth > host.offsetLeft + host.clientWidth) left = host.offsetLeft + c.X(yr) - tip.offsetWidth - 12;
   tip.style.left = left + "px";
-  tip.style.top = (host.offsetTop + 16) + "px";
+  tip.style.top = (host.offsetTop + 30) + "px";
 }
 function hideTip() {
   if (chartCtx) chartCtx.cross.setAttribute("visibility", "hidden");
@@ -552,7 +575,7 @@ function drawTable(incPts, houPts, ratioPts) {
 
 // ---------- boot ----------
 async function boot() {
-  [DATA, CANADA] = await Promise.all(["data/data.json", "data/canada.json"].map((u) => fetch(u).then((r) => r.json())));
+  [DATA, CANADA] = await Promise.all(["data/data.json", "data/canada.json"].map((u) => fetch(u, { cache: "no-cache" }).then((r) => r.json())));
   initControls();
   initMap();
   readHash();

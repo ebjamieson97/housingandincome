@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data &amp; methods · Income vs. Housing</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="topbar">
@@ -160,7 +160,7 @@ function row(tbody, cells) {
   const tr = tbody.insertRow();
   for (const c of cells) tr.insertCell().textContent = c;
 }
-fetch("data/checks.json").then((r) => r.json()).then((d) => {
+fetch("data/checks.json", { cache: "no-cache" }).then((r) => r.json()).then((d) => {
   const v = d.vintages, t = d.tax_filers;
   document.getElementById("c-vintage").textContent = v.example_label;
   const b1 = document.querySelector("#t-vintage tbody");
@@ -185,7 +185,7 @@ fetch("data/checks.json").then((r) => r.json()).then((d) => {
   const b3 = document.querySelector("#t-tax-geo tbody");
   for (const g of t.by_geo) row(b3, [g.geo, signed(g.mean_pct, 1), signed(g.min_pct, 1), signed(g.max_pct, 1)]);
 });
-fetch("data/data.json").then((r) => r.json()).then((d) => {
+fetch("data/data.json", { cache: "no-cache" }).then((r) => r.json()).then((d) => {
   document.getElementById("generated").textContent = `Data built ${d.generated}.`;
 });
 </script>

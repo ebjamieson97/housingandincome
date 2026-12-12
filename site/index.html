@@ -7,12 +7,12 @@
 <meta name="description" content="Explore how median income and housing costs have changed in Canadian cities, in raw dollars.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="explore">
 <header class="topbar">
   <h1><span class="leaf" aria-hidden="true">🍁</span> Income vs. Housing</h1>
-  <p class="tag">Canadian cities, in raw dollars</p>
+  <span class="spacer"></span>
   <a class="btn" href="methodology.html">Data &amp; methods</a>
 </header>
 
@@ -62,8 +62,10 @@
           <button id="view-ratio" type="button" aria-pressed="true">Rent ÷ income</button>
           <button id="view-index" type="button" aria-pressed="false">Growth</button>
         </div>
-        <div id="chart" class="chart" tabindex="0" role="img"></div>
-        <div id="tooltip" class="tooltip" hidden></div>
+        <div class="plot">
+          <div id="chart" class="chart" tabindex="0" role="img"></div>
+          <div id="tooltip" class="tooltip" hidden></div>
+        </div>
         <div class="chart-foot">
           <button id="table-toggle" class="ghost small" type="button" aria-expanded="false">Show table</button>
           <a href="methodology.html">About this data</a>
@@ -78,6 +80,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
