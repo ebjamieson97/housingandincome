@@ -58,6 +58,10 @@
       <p id="message" class="message" hidden></p>
 
       <div class="chart-card">
+        <div class="view-toggle" role="group" aria-label="Chart view">
+          <button id="view-ratio" type="button" aria-pressed="true">Rent ÷ income</button>
+          <button id="view-index" type="button" aria-pressed="false">Growth</button>
+        </div>
         <div id="chart" class="chart" tabindex="0" role="img"></div>
         <div id="tooltip" class="tooltip" hidden></div>
         <div class="chart-foot">
@@ -70,7 +74,7 @@
   </section>
 </main>
 
-<footer class="foot">Data: Statistics Canada and CMHC, adapted; not endorsed by either. Map: Natural Earth.</footer>
+<footer class="foot">Data: Statistics Canada and CMHC. Map: Natural Earth.</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>

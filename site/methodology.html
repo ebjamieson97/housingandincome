@@ -16,14 +16,23 @@
 <main class="doc">
 
 <h2>What the charts show</h2>
-<p>Each chart compares a median income with a housing cost in one city. Both are in <strong>raw dollars</strong>: the
-  dollars people were actually paid and actually charged in each year, with no adjustment for inflation.</p>
-<p>Each line is divided by its own value in the year you choose, so both lines start at 100. If the housing line ends
-  above the income line, housing grew faster than income for that group. Inflation raises both lines alike, so
-  comparing them needs no inflation adjustment. Adjusting only one side, or both sides with different price
-  indexes, would distort the comparison.</p>
-<p>The three tiles above the chart compare the starting year with the latest year both series have. The third tile is
-  twelve months of rent as a share of the yearly income, or the home price as a multiple of it.</p>
+<p>Each chart compares a median income (pre-tax) with a housing cost in one city over the specified time period. </p>
+<p>The chart has two views, switched with the button above it:</p>
+<ul>
+  <li><strong>Rent ÷ income</strong> or <strong>Price ÷ income</strong> (the default) shows one line. For rent, it
+    is twelve months of rent as a percentage of the yearly income. For home prices, it is the price as a multiple of
+    the yearly income: 10× means the home costs ten years of that income. The line only covers years where both
+    series have data.</li>
+  <li><strong>Growth since [year]</strong> shows income and the housing cost as two lines. Each line is divided by
+    its own value in the starting year, so both start at 100. If the housing line ends above the income line,
+    housing grew faster than income for that group.</li>
+</ul>
+<p>Both views use raw dollars on both sides. Inflation raises income and housing costs alike, so comparing them
+  needs no inflation adjustment. Adjusting only one side, or both sides with different price indexes, would distort
+  the comparison.</p>
+<p>The slider sets the starting year for both views. The three tiles above the chart compare the starting year with
+  the latest year both series have: the change in income, the change in the housing cost, and the ratio in each of
+  those two years.</p>
 
 <h2>Where the data comes from</h2>
 <div class="card">

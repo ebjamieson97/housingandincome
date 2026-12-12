@@ -55,6 +55,7 @@ const state = {
   housing: "rent_median",
   sub: "2br",
   base: null,
+  view: "ratio", // "ratio": housing cost relative to income; "index": both series indexed to the base year
 };
 
 // ---------- helpers ----------
@@ -109,7 +110,7 @@ function writeHash() {
   if (!state.city) { history.replaceState(null, "", location.pathname); return; }
   const p = new URLSearchParams({
     city: state.city, inc: state.incomeMeasure, src: state.source, age: state.age, gender: state.gender,
-    housing: state.housing, sub: state.sub, base: state.base ?? "",
+    housing: state.housing, sub: state.sub, base: state.base ?? "", view: state.view,
   });
   history.replaceState(null, "", "#" + p.toString());
 }
@@ -124,6 +125,7 @@ function readHash() {
   if (p.get("housing") && measureById(p.get("housing"))) state.housing = p.get("housing");
   if (p.get("sub")) state.sub = p.get("sub");
   if (p.get("base")) state.base = Number(p.get("base"));
+  if (p.get("view") === "index" || p.get("view") === "ratio") state.view = p.get("view");
 }
 
 // ---------- map ----------
@@ -202,6 +204,14 @@ function initControls() {
     render();
   });
   $("close").addEventListener("click", () => { state.city = null; render(); });
+  for (const v of ["ratio", "index"]) {
+    $("view-" + v).addEventListener("click", () => { state.view = v; render(); });
+  }
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (state.city) drawChart(lastChart); }, 120);
+  });
   $("table-toggle").addEventListener("click", () => {
     const wrap = $("table-wrap");
     wrap.hidden = !wrap.hidden;
@@ -275,6 +285,7 @@ function render() {
     $("base-label").textContent = "–";
     msg.textContent = "No years in common. Try another measure.";
     msg.hidden = false;
+    lastChart = null;
     drawChart(null);
     $("table-wrap").replaceChildren();
     return;
@@ -295,6 +306,9 @@ function render() {
     .map(([y, o]) => ({ year: y, value: o.v, q: o.q, idx: (o.v / bv) * 100 }));
   const incPts = toIdx(inc, incBase);
   const houPts = toIdx(hou, houBase);
+  const ratioPts = common.filter((y) => y >= b).map((y) => ({
+    year: y, y: ratioOf(hou.get(y).v, inc.get(y).v), inc: inc.get(y), hou: hou.get(y),
+  }));
 
   // Tiles compare the base year with the latest year both series share.
   const last = common[common.length - 1];
@@ -307,14 +321,25 @@ function render() {
     tiles.append(
       tile("Income", "var(--series-1)", fmtPct((incLast / incBase - 1) * 100), `${fmtMoney(incBase)} → ${fmtMoney(incLast)}`),
       tile(shortHousing(), "var(--series-2)", fmtPct((houLast / houBase - 1) * 100), `${fmtMoney(houBase)} → ${fmtMoney(houLast)}`),
-      m.kind === "rent"
-        ? tile("Yearly rent ÷ income", null, `${Math.round(houBase * 12 / incBase * 100)}% → ${Math.round(houLast * 12 / incLast * 100)}%`, `${b} → ${last}`)
-        : tile("Price ÷ yearly income", null, `${(houBase / incBase).toFixed(1)}× → ${(houLast / incLast).toFixed(1)}×`, `${b} → ${last}`),
+      tile(m.kind === "rent" ? "Yearly rent ÷ income" : "Price ÷ yearly income", "var(--city)",
+        `${fmtRatio(ratioOf(houBase, incBase))} → ${fmtRatio(ratioOf(houLast, incLast))}`, `${b} → ${last}`),
     );
   }
 
-  drawChart({ incPts, houPts, base: b, freqCensus: m.freq === "census" || state.incomeMeasure === "household" });
-  drawTable(incPts, houPts);
+  $("view-ratio").textContent = m.kind === "rent" ? "Rent ÷ income" : "Price ÷ income";
+  $("view-index").textContent = `Growth since ${b}`;
+  for (const v of ["ratio", "index"]) $("view-" + v).setAttribute("aria-pressed", String(state.view === v));
+  lastChart = { incPts, houPts, ratioPts, base: b, freqCensus: m.freq === "census" || state.incomeMeasure === "household" };
+  drawChart(lastChart);
+  drawTable(incPts, houPts, ratioPts);
+}
+
+// Housing cost relative to income: yearly rent as a % of yearly income, or price as a multiple of yearly income.
+function ratioOf(housing, income) {
+  return measureById(state.housing).kind === "rent" ? (housing * 12) / income * 100 : housing / income;
+}
+function fmtRatio(v) {
+  return measureById(state.housing).kind === "rent" ? Math.round(v) + "%" : v.toFixed(1) + "×";
 }
 
 function shortHousing() {
@@ -352,12 +377,17 @@ function niceTicks(lo, hi, count = 5) {
 }
 
 let chartCtx = null;
+let lastChart = null;
 
 function drawChart(d) {
   const host = $("chart");
   host.replaceChildren();
-  const W = 520, H = 350, M = { t: 26, r: 92, b: 28, l: 40 };
-  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+  hideTip();
+  // Draw at the element's real width so text stays at its true size.
+  const W = Math.max(320, host.clientWidth || 520);
+  const H = Math.round(Math.min(420, Math.max(260, W * 0.58)));
+  const M = { t: 26, r: 96, b: 28, l: 44 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, "aria-hidden": "true" });
   host.appendChild(svg);
   if (!d) {
     svg.appendChild(el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "message" }, "No overlapping years"));
@@ -365,22 +395,31 @@ function drawChart(d) {
     chartCtx = null;
     return;
   }
-  const series = [
-    { name: incomeName(), short: "Income", pts: d.incPts, color: "var(--series-1)" },
-    { name: housingName(), short: measureById(state.housing).kind === "rent" ? "Rent" : "Price", pts: d.houPts, color: "var(--series-2)" },
-  ];
+  const rent = measureById(state.housing).kind === "rent";
+  const ratio = state.view === "ratio";
+  const series = ratio
+    ? [{ name: rent ? "Yearly rent as a share of yearly income" : "Home price as a multiple of yearly income",
+         short: "", pts: d.ratioPts, color: "var(--city)" }]
+    : [
+        { name: incomeName(), short: "Income", pts: d.incPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-1)" },
+        { name: housingName(), short: rent ? "Rent" : "Price", pts: d.houPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-2)" },
+      ];
+  const fmtY = ratio ? fmtRatio : fmtIdx;
+
   const years = [...new Set(series.flatMap((s) => s.pts.map((p) => p.year)))].sort((a, b) => a - b);
   const x0 = d.base, x1 = Math.max(years[years.length - 1], d.base + 1);
-  const vals = series.flatMap((s) => s.pts.map((p) => p.idx));
-  const ticksY = niceTicks(Math.min(100, ...vals), Math.max(100, ...vals));
+  const vals = series.flatMap((s) => s.pts.map((p) => p.y));
+  const ticksY = ratio ? niceTicks(0, Math.max(...vals)) : niceTicks(Math.min(100, ...vals), Math.max(100, ...vals));
   const y0 = ticksY[0], y1 = ticksY[ticksY.length - 1];
   const X = (y) => M.l + ((y - x0) / (x1 - x0)) * (W - M.l - M.r);
   const Y = (v) => H - M.b - ((v - y0) / (y1 - y0)) * (H - M.t - M.b);
+  const baseLine = ratio ? 0 : 100;
 
   const grid = el("g", { class: "grid" });
   for (const t of ticksY) {
-    grid.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), class: t === 100 ? "base" : "" }));
-    svg.appendChild(el("text", { x: M.l - 6, y: Y(t) + 4, "text-anchor": "end", class: "tick" }, String(t)));
+    grid.appendChild(el("line", { x1: M.l, x2: W - M.r, y1: Y(t), y2: Y(t), class: t === baseLine ? "base" : "" }));
+    svg.appendChild(el("text", { x: M.l - 6, y: Y(t) + 4, "text-anchor": "end", class: "tick" },
+      ratio ? (rent ? t + "%" : t + "×") : String(t)));
   }
   svg.insertBefore(grid, svg.firstChild);
   const span = x1 - x0;
@@ -391,18 +430,19 @@ function drawChart(d) {
   if (Math.ceil(x0 / stepX) * stepX !== x0) {
     svg.appendChild(el("text", { x: X(x0), y: H - 8, "text-anchor": "middle", class: "tick" }, String(x0)));
   }
-  svg.appendChild(el("text", { x: 0, y: 10, class: "axis-title" }, `Index, ${d.base} = 100`));
+  svg.appendChild(el("text", { x: 0, y: 10, class: "axis-title" },
+    ratio ? series[0].name : `Index, ${d.base} = 100`));
 
   const ends = [];
   for (const s of series) {
     if (!s.pts.length) continue;
-    const path = s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.idx).toFixed(1)}`).join("");
+    const path = s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.year).toFixed(1)},${Y(p.y).toFixed(1)}`).join("");
     svg.appendChild(el("path", { d: path, class: "line", stroke: s.color }));
     if (d.freqCensus || s.pts.length <= 12) {
-      for (const p of s.pts) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.idx), r: 4, fill: s.color, class: "dot" }));
+      for (const p of s.pts) svg.appendChild(el("circle", { cx: X(p.year), cy: Y(p.y), r: 4, fill: s.color, class: "dot" }));
     }
     const lp = s.pts[s.pts.length - 1];
-    ends.push({ s, x: X(lp.year), y: Y(lp.idx), text: `${s.short} ${fmtIdx(lp.idx)}` });
+    ends.push({ x: X(lp.year), y: Y(lp.y), text: `${s.short} ${fmtY(lp.y)}`.trim() });
   }
   // Keep end labels from overlapping.
   ends.sort((a, b) => a.y - b.y);
@@ -416,11 +456,12 @@ function drawChart(d) {
 
   const last = (s) => s.pts[s.pts.length - 1];
   host.setAttribute("aria-label",
-    `${series[0].name} and ${series[1].name} in ${cityById(state.city).name}, indexed to ${d.base} = 100. ` +
-    series.filter((s) => s.pts.length).map((s) => `${s.name}: ${fmtIdx(last(s).idx)} in ${last(s).year}`).join("; ") +
+    (ratio ? `${series[0].name} in ${cityById(state.city).name}. ` :
+      `${series[0].name} and ${series[1].name} in ${cityById(state.city).name}, indexed to ${d.base} = 100. `) +
+    series.filter((s) => s.pts.length).map((s) => `${s.short || s.name}: ${fmtY(last(s).y)} in ${last(s).year}`).join("; ") +
     ". Use left and right arrow keys to read values; a table is available below.");
 
-  chartCtx = { svg, X, years, series, cross, W, H, M, idx: null };
+  chartCtx = { svg, X, years, series, cross, ratio, fmtY, idx: null };
   overlay.addEventListener("pointermove", (ev) => {
     const pt = svg.createSVGPoint();
     pt.x = ev.clientX; pt.y = ev.clientY;
@@ -430,6 +471,19 @@ function drawChart(d) {
     showTip(best);
   });
   overlay.addEventListener("pointerleave", hideTip);
+}
+
+function tipRow(color, value, label) {
+  const row = document.createElement("div");
+  row.className = "row";
+  const key = document.createElement("i");
+  key.style.background = color;
+  const val = document.createElement("strong");
+  val.textContent = value;
+  const lab = document.createElement("span");
+  lab.textContent = label;
+  row.append(key, val, lab);
+  return row;
 }
 
 function showTip(i) {
@@ -446,40 +500,40 @@ function showTip(i) {
   head.className = "yr";
   head.textContent = String(yr);
   tip.appendChild(head);
-  for (const s of c.series) {
-    const p = s.pts.find((q) => q.year === yr);
-    const row = document.createElement("div");
-    row.className = "row";
-    const key = document.createElement("i");
-    key.style.background = s.color;
-    const val = document.createElement("strong");
-    val.textContent = p ? fmtMoney(p.value) : "–";
-    const lab = document.createElement("span");
-    lab.textContent = p ? `${s.short} · index ${fmtIdx(p.idx)}${p.q ? " · grade " + p.q : ""}` : `${s.short} · no data`;
-    row.append(key, val, lab);
-    tip.appendChild(row);
+  const grade = (q) => (q ? " · grade " + q : "");
+  if (c.ratio) {
+    const p = c.series[0].pts.find((q) => q.year === yr);
+    tip.appendChild(tipRow("var(--city)", fmtRatio(p.y), measureById(state.housing).kind === "rent" ? "of income on rent" : "× yearly income"));
+    tip.appendChild(tipRow("var(--series-2)", fmtMoney(p.hou.v), shortHousing() + grade(p.hou.q)));
+    tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), "Income" + grade(p.inc.q)));
+  } else {
+    for (const s of c.series) {
+      const p = s.pts.find((q) => q.year === yr);
+      tip.appendChild(tipRow(s.color, p ? fmtMoney(p.value) : "–",
+        p ? `${s.short} · index ${fmtIdx(p.idx)}${grade(p.q)}` : `${s.short} · no data`));
+    }
   }
   tip.hidden = false;
   const host = $("chart");
-  const scale = host.clientWidth / c.W;
-  let left = c.X(yr) * scale + 12;
-  if (left + tip.offsetWidth > host.clientWidth) left = c.X(yr) * scale - tip.offsetWidth - 12;
+  let left = host.offsetLeft + c.X(yr) + 12;
+  if (left + tip.offsetWidth > host.offsetLeft + host.clientWidth) left = host.offsetLeft + c.X(yr) - tip.offsetWidth - 12;
   tip.style.left = left + "px";
   tip.style.top = (host.offsetTop + 16) + "px";
 }
 function hideTip() {
-  if (!chartCtx) return;
-  chartCtx.cross.setAttribute("visibility", "hidden");
+  if (chartCtx) chartCtx.cross.setAttribute("visibility", "hidden");
   $("tooltip").hidden = true;
 }
 
-function drawTable(incPts, houPts) {
+function drawTable(incPts, houPts, ratioPts) {
   const years = [...new Set([...incPts, ...houPts].map((p) => p.year))].sort((a, b) => a - b);
   const im = new Map(incPts.map((p) => [p.year, p]));
   const hm = new Map(houPts.map((p) => [p.year, p]));
+  const rm = new Map(ratioPts.map((p) => [p.year, p]));
   const t = document.createElement("table");
   const head = t.createTHead().insertRow();
-  for (const h of ["Year", "Income", "Index", "Grade", "Housing", "Index", "Grade"]) {
+  const rent = measureById(state.housing).kind === "rent";
+  for (const h of ["Year", "Income", "Index", "Grade", shortHousing(), "Index", "Grade", rent ? "Rent ÷ income" : "Price ÷ income"]) {
     const th = document.createElement("th");
     th.textContent = h;
     head.appendChild(th);
@@ -487,9 +541,9 @@ function drawTable(incPts, houPts) {
   const body = t.createTBody();
   for (const y of years) {
     const r = body.insertRow();
-    const i = im.get(y), h = hm.get(y);
+    const i = im.get(y), h = hm.get(y), q = rm.get(y);
     for (const v of [y, i ? fmtMoney(i.value) : "–", i ? fmtIdx(i.idx) : "–", i?.q || "",
-                     h ? fmtMoney(h.value) : "–", h ? fmtIdx(h.idx) : "–", h?.q || ""]) {
+                     h ? fmtMoney(h.value) : "–", h ? fmtIdx(h.idx) : "–", h?.q || "", q ? fmtRatio(q.y) : "–"]) {
       r.insertCell().textContent = String(v);
     }
   }

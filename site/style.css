@@ -50,7 +50,7 @@ button { cursor: pointer; }
 .btn:hover { filter: brightness(1.08); }
 
 /* ---------- explorer layout ---------- */
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 520px); gap: 14px; padding: 4px 20px 8px; height: calc(100vh - 92px); min-height: 600px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(440px, 46%); gap: 14px; padding: 4px 20px 8px; height: calc(100vh - 92px); min-height: 600px; }
 .map { border-radius: 16px; border: 1px solid var(--border); min-height: 380px; background: var(--water); overflow: hidden; }
 .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; overflow-y: auto; --city: var(--accent); }
 @media (max-width: 900px) {
@@ -118,8 +118,12 @@ button { cursor: pointer; }
 
 .chart-card { position: relative; padding: 8px 16px 14px; }
 .chart { width: 100%; outline: none; }
+.view-toggle { display: inline-flex; background: var(--grid); border-radius: 999px; padding: 3px; margin: 4px 0 8px; }
+.view-toggle button { border: none; background: transparent; border-radius: 999px; padding: 4px 14px; font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); }
+.view-toggle button[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.view-toggle button:focus-visible { outline: 2px solid var(--city); outline-offset: 2px; }
 .chart:focus-visible { box-shadow: 0 0 0 2px var(--series-1); border-radius: 4px; }
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart svg { display: block; overflow: visible; }
 .chart .grid line { stroke: var(--grid); stroke-width: 1; }
 .chart .grid line.base { stroke: var(--axis); }
 .chart .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
