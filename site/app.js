@@ -373,7 +373,9 @@ const VIEWS = ["ratio", "index", "tax", "save"];
 // Census home values are left out: four points, five years apart, are too few to follow savings year by year.
 function fillPair(kind, mSel, sSel, mKey, sKey) {
   const hs = DATA.housing.series[state.city] || {};
-  const ms = DATA.housing.measures.filter((m) => m.kind === kind && m.id !== "price_census_median" && m.subs.some((s) => hs[`${m.id}|${s.id}`]?.length));
+  // A series with a hole of more than five years cannot be filled in, so it is left out too.
+  const has = (m, s) => { const rows = hs[`${m.id}|${s.id}`] || []; return rows.length > 0 && rows.every((r, i) => !i || r[0] - rows[i - 1][0] <= 5); };
+  const ms = DATA.housing.measures.filter((m) => m.kind === kind && m.id !== "price_census_median" && m.subs.some((s) => has(m, s)));
   mSel.replaceChildren();
   sSel.replaceChildren();
   if (!ms.length) return;
@@ -381,7 +383,7 @@ function fillPair(kind, mSel, sSel, mKey, sKey) {
   for (const m of ms) option(mSel, m.id, m.label);
   mSel.value = state[mKey];
   const m = measureById(state[mKey]);
-  const subs = m.subs.filter((s) => hs[`${m.id}|${s.id}`]?.length);
+  const subs = m.subs.filter((s) => has(m, s));
   if (!subs.some((s) => s.id === state[sKey])) state[sKey] = (subs.find((s) => s.id === m.default_sub) || subs[0]).id;
   for (const s of subs) option(sSel, s.id, s.label);
   sSel.value = state[sKey];
