@@ -7,7 +7,7 @@
 <meta name="description" content="Explore how median income and housing costs have changed in Canadian cities.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body class="explore">
 <header class="topbar">
@@ -38,13 +38,28 @@
           <select id="age" class="ind" aria-label="Age group"></select>
           <select id="gender" class="ind" aria-label="Gender"></select>
         </div>
-        <div class="group housing">
+        <div id="housing-group" class="group housing">
           <span class="group-name"><i></i>Housing</span>
           <select id="housing-measure" aria-label="Housing measure"></select>
           <select id="housing-sub" aria-label="Housing type"></select>
         </div>
+        <div id="save-rent" class="group" hidden>
+          <span class="group-name">Renting</span>
+          <select id="rent-measure" aria-label="Rent measure"></select>
+          <select id="rent-sub" aria-label="Rental type"></select>
+        </div>
+        <div id="save-keep" class="group mortgage" hidden>
+          <span class="group-name">Saving</span>
+          <label class="num"><input id="keep" type="number" min="1" max="100" step="1" value="100" aria-label="Percent of income left after rent that is saved"> % of income left after rent</label>
+        </div>
+        <div id="save-buy" class="group housing mortgage" hidden>
+          <span class="group-name"><i></i>Buying</span>
+          <select id="buy-measure" aria-label="Home price measure"></select>
+          <select id="buy-sub" aria-label="Home type"></select>
+          <label class="num"><input id="save-down" type="number" min="5" max="100" step="1" value="20" aria-label="Down payment, percent"> % down</label>
+        </div>
         <div id="mortgage" class="group mortgage" hidden>
-          <span class="group-name">Mortgage</span>
+          <span class="group-name">25-year Mortgage</span>
           <select id="mort" aria-label="Mortgage view">
             <option value="">Off</option>
             <option value="total">Total cost</option>
@@ -68,7 +83,10 @@
           <button id="view-ratio" type="button" aria-pressed="true">Rent ÷ income</button>
           <button id="view-index" type="button" aria-pressed="false">Growth</button>
         </div>
-        <button id="view-tax" class="view-solo" type="button" aria-pressed="false">Income tax as % of income</button>
+        <div class="view-solos">
+          <button id="view-save" class="view-solo" type="button" aria-pressed="false">Time to save</button>
+          <button id="view-tax" class="view-solo" type="button" aria-pressed="false">Income tax as % of income</button>
+        </div>
         </div>
         <div class="plot">
           <div id="deduct" class="deduct" role="group" aria-label="Deductions from income">
@@ -82,6 +100,16 @@
           <div id="tooltip" class="tooltip" hidden></div>
         </div>
         <p id="chart-note" class="chart-note" hidden></p>
+        <div id="starts" class="plot starts" hidden>
+          <div class="chart-title">Years to save the down payment, by starting year</div>
+          <div class="legend" aria-hidden="true">
+            <span><i></i>Reached</span>
+            <span><i class="open"></i>Not yet: years so far</span>
+            <span>Select a bar to start there</span>
+          </div>
+          <div id="chart2" class="chart" role="img"></div>
+          <div id="tooltip2" class="tooltip" hidden></div>
+        </div>
         <div class="chart-foot">
           <button id="table-toggle" class="ghost small" type="button" aria-expanded="false">Show table</button>
           <a href="methodology.html">About this data</a>
@@ -96,6 +124,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
