@@ -104,9 +104,13 @@ button { cursor: pointer; }
 .group.housing .group-name i { background: var(--series-2); }
 .filters select { font-size: 0.86rem; background: var(--surface-1); border: 1px solid var(--axis); border-radius: 999px; padding: 3px 8px; max-width: 220px; }
 .filters select:disabled { opacity: 0.4; }
-.plot .check { display: flex; width: fit-content; margin: -4px 0 6px auto; font-weight: 600; align-items: center; gap: 5px; font-size: 0.86rem; cursor: pointer; white-space: nowrap; }
-.plot .check input { accent-color: var(--series-1); margin: 0; }
-.plot .check.off { opacity: 0.4; cursor: default; }
+.deduct { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 12px; margin: -4px 0 6px; font-size: 0.86rem; }
+.deduct > span { color: var(--text-secondary); }
+.deduct .check { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.deduct .check[hidden] { display: none; }
+.deduct .check input { accent-color: var(--series-1); margin: 0; }
+.deduct.off { opacity: 0.4; }
+.deduct.off .check { cursor: default; }
 .base-row { display: flex; align-items: center; gap: 12px; font-size: 0.86rem; }
 .base-row label { width: 74px; font-weight: 700; font-size: 0.78rem; }
 .base-row strong { font-variant-numeric: tabular-nums; }
@@ -177,4 +181,3 @@ td:first-child, th:first-child { text-align: left; }
 .doc .card caption { text-align: left; font-weight: 600; padding: 8px 0; }
 .doc .result { background: color-mix(in srgb, var(--series-1) 10%, var(--surface-1)); border-radius: 10px; padding: 10px 14px; }
 .doc .fine { font-size: 0.8rem; color: var(--text-secondary); }
-.plot .check[hidden] { display: none; }

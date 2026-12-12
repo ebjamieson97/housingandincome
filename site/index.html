@@ -7,7 +7,7 @@
 <meta name="description" content="Explore how median income and housing costs have changed in Canadian cities.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body class="explore">
 <header class="topbar">
@@ -62,7 +62,12 @@
         <button id="view-tax" class="view-solo" type="button" aria-pressed="false">Income tax as % of income</button>
         </div>
         <div class="plot">
-          <label id="tax-label" class="check"><input id="tax" type="checkbox"> After income tax</label>
+          <div id="deduct" class="deduct" role="group" aria-label="Deductions from income">
+            <span id="deduct-lead">Subtract</span>
+            <label id="tax-label" class="check"><input id="tax" type="checkbox"> <span id="tax-text">Income tax</span></label>
+            <label class="check"><input id="cpp" type="checkbox"> <span id="cpp-text">CPP</span></label>
+            <label class="check"><input id="ei" type="checkbox"> <span id="ei-text">EI</span></label>
+          </div>
           <div id="chart" class="chart" tabindex="0" role="img"></div>
           <div id="tooltip" class="tooltip" hidden></div>
         </div>
@@ -80,6 +85,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

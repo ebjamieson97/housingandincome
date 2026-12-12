@@ -166,14 +166,17 @@ def build_income():
             continue
         y = int(r["year"])
         nominal = real * cpi[y] / cpi[CPI_BASE_YEAR]
-        after_tax = ""
+        after_tax = income_tax = cpp = ei = ""
         # The tax model's filer is under 65, so the 65+ group gets no after-tax figure.
         if (r["income_source"] == "Employment income" and r["age_group"] != "65 years and over"
                 and tax.covers(y, province[city])):
-            after_tax = round(tax.tax(y, province[city], nominal)["after_income_tax"])
+            t = tax.tax(y, province[city], nominal)
+            income_tax, cpp, ei = round(t["income_tax"]), round(t["cpp"]), round(t["ei"] + t["qpip"])
+            after_tax = round(nominal) - income_tax
         rows.append({
             "city": city, "income_source": r["income_source"], "age_group": r["age_group"], "gender": r["gender"],
             "year": y, "median_nominal": round(nominal), "median_after_income_tax": after_tax,
+            "income_tax": income_tax, "cpp_qpp_contribution": cpp, "ei_qpip_premium": ei,
             "median_constant_2024": round(real),
             "cpi": cpi[y], "quality": r["quality"],
         })
@@ -225,17 +228,17 @@ def main():
     for r in income:
         key = f"{r['income_source']}|{r['age_group']}|{r['gender']}"
         inc_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], r["median_nominal"], r["quality"]])
-    after_tax: dict = {}
+    deductions: dict = {}   # [year, income tax, CPP/QPP, EI (+QPIP)] on the median
     for r in income:
         if r["median_after_income_tax"] != "":
             key = f"{r['income_source']}|{r['age_group']}|{r['gender']}"
-            after_tax.setdefault(r["city"], {}).setdefault(key, []).append(
-                [r["year"], r["median_after_income_tax"], r["quality"]])
+            deductions.setdefault(r["city"], {}).setdefault(key, []).append(
+                [r["year"], r["income_tax"], r["cpp_qpp_contribution"], r["ei_qpip_premium"]])
     hou_series: dict = {}
     for r in housing:
         key = f"{r['measure']}|{r['sub']}"
         hou_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], round(r["value"]), r["quality"]])
-    for d in (inc_series, after_tax, hou_series):
+    for d in (inc_series, deductions, hou_series):
         for city in d.values():
             for s in city.values():
                 s.sort()
@@ -256,9 +259,10 @@ def main():
             "ages": [{"id": a, "label": b} for a, b in AGE_GROUPS],
             "genders": [{"id": a, "label": b} for a, b in GENDERS],
             "series": inc_series,
-            "after_tax": after_tax,
-            "after_tax_source": "Income tax a single filer with only this employment income would owe, from the "
-                                "federal and provincial tax forms for each year (data/tax/ in the repository).",
+            "deductions": deductions,
+            "deductions_source": "Income tax, CPP/QPP contributions and EI (plus QPIP) premiums a single filer with "
+                                 "only this employment income would pay, from the federal and provincial tax forms "
+                                 "for each year (data/tax/ in the repository).",
         },
         "housing": {
             "measures": [m | {"subs": [{"id": k, "label": v} for k, v in subs[m["id"]].items()]} for m in MEASURES],

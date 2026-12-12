@@ -54,7 +54,7 @@ const state = {
   housing: "rent_median",
   sub: "2br",
   base: null,
-  tax: false, // show employment income after income tax
+  tax: false, cpp: false, ei: false, // subtract income tax, CPP/QPP, EI from employment income
   // "ratio": housing cost relative to income; "index": both series indexed to the base year;
   // "tax": income tax as a share of median employment income
   view: "ratio",
@@ -86,14 +86,38 @@ function genderLabel(id) { return DATA.income.genders.find((g) => g.id === id)?.
 // After-tax income exists only for individual employment income.
 // The tax is worked out for a filer under 65, so the 65+ group is left out.
 function canTax() { return state.source === "Employment income" && state.age !== "65 years and over"; }
-function taxOn() { return state.tax && canTax(); }
+const DEDUCTIONS = ["tax", "cpp", "ei"];
+const inQuebec = () => cityById(state.city)?.province === "QC";
+const deductionName = (k) => ({ tax: "income tax", cpp: inQuebec() ? "QPP" : "CPP", ei: inQuebec() ? "EI + QPIP" : "EI" })[k];
+function deductOn() { return canTax() ? DEDUCTIONS.filter((k) => state[k]) : []; }
+function listNames(keys) {
+  const n = keys.map(deductionName);
+  return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0] || "";
+}
+// Year -> { tax, cpp, ei } paid on the median, for the years the tax tables cover.
+function deductionSeries() {
+  const m = new Map();
+  for (const [y, tax, cpp, ei] of (DATA.income.deductions[state.city] || {})[`${state.source}|${state.age}|${state.gender}`] || []) {
+    m.set(y, { tax, cpp, ei });
+  }
+  return m;
+}
 function seriesFor(set) {
   return toMap((set[state.city] || {})[`${state.source}|${state.age}|${state.gender}`]);
 }
-function incomeShort() { return taxOn() ? "After-tax income" : "Median income"; }
+function incomeShort() {
+  const on = deductOn();
+  return !on.length ? "Median income" : on.join() === "tax" ? "After-tax income" : "Net income";
+}
 
 function incomeSeries() {
-  return seriesFor(taxOn() ? DATA.income.after_tax : DATA.income.series);
+  const gross = seriesFor(DATA.income.series), on = deductOn();
+  if (!on.length) return gross;
+  const net = new Map();
+  for (const [y, d] of deductionSeries()) {
+    if (gross.has(y)) net.set(y, { v: gross.get(y).v - on.reduce((s, k) => s + d[k], 0), q: gross.get(y).q });
+  }
+  return net;
 }
 function housingSeries() {
   return toMap((DATA.housing.series[state.city] || {})[`${state.housing}|${state.sub}`]);
@@ -103,7 +127,7 @@ function incomeName() {
   if (state.gender !== "Total - Gender") who.push(genderLabel(state.gender).toLowerCase());
   if (state.age !== "15 years and over") who.push("aged " + ageLabel(state.age));
   const src = state.source === "Employment income" ? "employment income" : "income";
-  return `Median ${src}${taxOn() ? " after income tax" : ""}${who.length ? ", " + who.join(" ") : ""}`;
+  return `Median ${src}${deductOn().length ? " after " + listNames(deductOn()) : ""}${who.length ? ", " + who.join(" ") : ""}`;
 }
 function housingName() {
   const m = measureById(state.housing);
@@ -118,7 +142,7 @@ function writeHash() {
     city: state.city, src: state.source, age: state.age, gender: state.gender,
     housing: state.housing, sub: state.sub, base: state.base ?? "", view: state.view,
   });
-  if (state.tax) p.set("tax", "1");
+  for (const k of DEDUCTIONS) if (state[k]) p.set(k, "1");
   history.replaceState(null, "", "#" + p.toString());
 }
 function readHash() {
@@ -131,7 +155,7 @@ function readHash() {
   if (p.get("housing") && measureById(p.get("housing"))) state.housing = p.get("housing");
   if (p.get("sub")) state.sub = p.get("sub");
   if (p.get("base")) state.base = Number(p.get("base"));
-  state.tax = p.get("tax") === "1";
+  for (const k of DEDUCTIONS) state[k] = p.get(k) === "1";
   if (["index", "ratio", "tax"].includes(p.get("view"))) state.view = p.get("view");
 }
 
@@ -198,7 +222,7 @@ function initControls() {
   $("age").addEventListener("change", (e) => { state.age = e.target.value; render(); });
   $("gender").addEventListener("change", (e) => { state.gender = e.target.value; render(); });
   $("source").addEventListener("change", (e) => { state.source = e.target.value; render(); });
-  $("tax").addEventListener("change", (e) => { state.tax = e.target.checked; render(); });
+  for (const k of DEDUCTIONS) $(k).addEventListener("change", (e) => { state[k] = e.target.checked; render(); });
   $("housing-measure").addEventListener("change", (e) => {
     state.housing = e.target.value;
     const m = measureById(state.housing);
@@ -239,14 +263,19 @@ function syncControls() {
   $("gender").value = state.gender;
   $("source").value = state.source;
   const why = canTax() ? "" : "Available for employment income, ages under 65";
-  $("tax").disabled = !canTax();
-  $("tax").checked = taxOn();
-  $("tax-label").classList.toggle("off", !canTax());
-  $("tax-label").hidden = state.view === "tax" && canTax(); // that view shows the tax itself
-  $("tax-label").title = why;
+  if (state.view === "tax" && !canTax()) state.view = "ratio";
+  const taxView = state.view === "tax";
+  if (taxView) state.tax = true; // that view always counts income tax, so the tiles do too
+  for (const k of DEDUCTIONS) {
+    $(k).disabled = !canTax() || (k === "tax" && taxView);
+    $(k).checked = canTax() && state[k];
+    $(k + "-text").textContent = k === "tax" ? "Income tax" : deductionName(k);
+  }
+  $("deduct").classList.toggle("off", !canTax());
+  $("deduct").title = why;
+  $("deduct-lead").textContent = taxView ? "Include" : "Subtract";
   $("view-tax").disabled = !canTax();
   $("view-tax").title = why;
-  if (state.view === "tax" && !canTax()) state.view = "ratio";
   const hs = DATA.housing.series[state.city] || {};
   const hasData = (mid) => Object.keys(hs).some((k) => k.startsWith(mid + "|"));
   for (const o of $("housing-measure").options) {
@@ -344,10 +373,12 @@ function render() {
   $("view-ratio").textContent = m.kind === "rent" ? "Rent ÷ income" : "Price ÷ income";
   $("view-index").textContent = `Growth since ${b}`;
   for (const v of ["ratio", "index", "tax"]) $("view-" + v).setAttribute("aria-pressed", String(state.view === v));
-  // Income tax as a share of the median, for every year the tax tables cover from the starting year on.
-  const gross = seriesFor(DATA.income.series), net = canTax() ? seriesFor(DATA.income.after_tax) : new Map();
-  const taxPts = [...net.keys()].filter((y) => y >= b && gross.has(y)).sort((x, y) => x - y).map((y) => ({
-    year: y, y: (1 - net.get(y).v / gross.get(y).v) * 100, gross: gross.get(y), tax: gross.get(y).v - net.get(y).v,
+  // Income tax (plus CPP and EI if ticked) as a share of the median, for every year the tax tables cover
+  // from the starting year on.
+  const gross = seriesFor(DATA.income.series), ded = canTax() ? deductionSeries() : new Map();
+  const parts = taxParts();
+  const taxPts = [...ded.keys()].filter((y) => y >= b && gross.has(y)).sort((x, y) => x - y).map((y) => ({
+    year: y, y: parts.reduce((s, k) => s + ded.get(y)[k], 0) / gross.get(y).v * 100, gross: gross.get(y), d: ded.get(y),
   }));
   lastChart = { incPts, houPts, ratioPts, taxPts, base: b, freqCensus: m.freq === "census" };
   drawChart(lastChart);
@@ -359,6 +390,9 @@ function ratioOf(housing, income) {
   return measureById(state.housing).kind === "rent" ? (housing * 12) / income * 100 : housing / income;
 }
 const fmtTaxPct = (v) => v.toFixed(1) + "%";
+// What the "Income tax as % of income" view counts: income tax always, CPP and EI if ticked.
+function taxParts() { return DEDUCTIONS.filter((k) => k === "tax" || state[k]); }
+function taxPartsLabel() { return taxParts().map((k) => (k === "tax" ? "Income tax" : deductionName(k))).join(" + "); }
 function fmtRatio(v) {
   return measureById(state.housing).kind === "rent" ? Math.round(v) + "%" : v.toFixed(1) + "×";
 }
@@ -427,12 +461,12 @@ function drawChart(d) {
   const taxView = state.view === "tax";
   const ratio = state.view === "ratio" || taxView; // one line from zero
   const series = taxView
-    ? [{ name: "Income tax as a share of median employment income", short: "", pts: d.taxPts, color: "var(--city)" }]
+    ? [{ name: `${taxPartsLabel()} as a share of median employment income`, short: "", pts: d.taxPts, color: "var(--city)" }]
     : ratio
     ? [{ name: rent ? "Yearly rent as a share of yearly income" : "Home price as a multiple of yearly income",
          short: "", pts: d.ratioPts, color: "var(--city)" }]
     : [
-        { name: incomeName(), short: taxOn() ? "After tax" : "Income", pts: d.incPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-1)" },
+        { name: incomeName(), short: !deductOn().length ? "Income" : deductOn().join() === "tax" ? "After tax" : "Net", pts: d.incPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-1)" },
         { name: housingName(), short: rent ? "Rent" : "Price", pts: d.houPts.map((p) => ({ ...p, y: p.idx })), color: "var(--series-2)" },
       ];
   const fmtY = taxView ? fmtTaxPct : ratio ? fmtRatio : fmtIdx;
@@ -554,9 +588,11 @@ function showTip(i) {
   const grade = (q) => (q ? " · grade " + q : "");
   if (c.taxView) {
     const p = c.series[0].pts.find((q) => q.year === yr);
-    tip.appendChild(tipRow("var(--city)", fmtTaxPct(p.y), "of income paid in income tax"));
+    tip.appendChild(tipRow("var(--city)", fmtTaxPct(p.y), "of median income"));
     tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.gross.v), "Median income" + grade(p.gross.q)));
-    tip.appendChild(tipRow("var(--text-secondary)", fmtMoney(p.tax), "Income tax"));
+    for (const k of taxParts()) {
+      tip.appendChild(tipRow("var(--text-secondary)", fmtMoney(p.d[k]), k === "tax" ? "Income tax" : deductionName(k)));
+    }
   } else if (c.ratio) {
     const p = c.series[0].pts.find((q) => q.year === yr);
     tip.appendChild(tipRow("var(--city)", fmtRatio(p.y), measureById(state.housing).kind === "rent" ? "of income on rent" : "× yearly income"));
@@ -590,7 +626,7 @@ function drawTable(incPts, houPts, ratioPts, taxPts) {
   const t = document.createElement("table");
   const head = t.createTHead().insertRow();
   const rent = measureById(state.housing).kind === "rent";
-  for (const h of ["Year", incomeShort(), "Index", "Grade", shortHousing(), "Index", "Grade", rent ? "Rent ÷ income" : "Price ÷ income", ...(taxPts.length ? ["Income tax"] : [])]) {
+  for (const h of ["Year", incomeShort(), "Index", "Grade", shortHousing(), "Index", "Grade", rent ? "Rent ÷ income" : "Price ÷ income", ...(taxPts.length ? [taxPartsLabel() + " ÷ income"] : [])]) {
     const th = document.createElement("th");
     th.textContent = h;
     head.appendChild(th);
