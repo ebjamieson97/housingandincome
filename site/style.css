@@ -98,12 +98,15 @@ button { cursor: pointer; }
 
 .filters { display: grid; gap: 8px; padding: 14px 16px 4px; }
 .filters .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.group-name { font-size: 0.78rem; font-weight: 700; width: 74px; display: inline-flex; align-items: center; gap: 6px; }
+.group-name { font-size: 0.78rem; font-weight: 700; min-width: 74px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .group-name i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .group.income .group-name i { background: var(--series-1); }
 .group.housing .group-name i { background: var(--series-2); }
 .filters select { font-size: 0.86rem; background: var(--surface-1); border: 1px solid var(--axis); border-radius: 999px; padding: 3px 8px; max-width: 220px; }
 .filters select:disabled { opacity: 0.4; }
+.plot .check { display: flex; width: fit-content; margin: -4px 0 6px auto; font-weight: 600; align-items: center; gap: 5px; font-size: 0.86rem; cursor: pointer; white-space: nowrap; }
+.plot .check input { accent-color: var(--series-1); margin: 0; }
+.plot .check.off { opacity: 0.4; cursor: default; }
 .base-row { display: flex; align-items: center; gap: 12px; font-size: 0.86rem; }
 .base-row label { width: 74px; font-weight: 700; font-size: 0.78rem; }
 .base-row strong { font-variant-numeric: tabular-nums; }
@@ -118,7 +121,12 @@ button { cursor: pointer; }
 .message { padding: 8px 16px 0; margin: 0; color: var(--text-secondary); }
 
 .chart-card { padding: 10px 16px 16px; }
-.view-toggle { display: inline-flex; background: var(--grid); border-radius: 999px; padding: 4px; margin: 4px 0 10px; }
+.view-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin: 4px 0 10px; }
+.view-toggle { display: inline-flex; background: var(--grid); border-radius: 999px; padding: 4px; }
+.view-solo { border: none; background: var(--grid); border-radius: 999px; padding: 9px 16px; font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); margin-left: auto; }
+.view-solo[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.view-solo:disabled { opacity: 0.4; }
+.view-solo:focus-visible { outline: 2px solid var(--city); outline-offset: 2px; }
 .view-toggle button { border: none; background: transparent; border-radius: 999px; padding: 5px 16px; font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); }
 .view-toggle button[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .view-toggle button:focus-visible { outline: 2px solid var(--city); outline-offset: 2px; }
@@ -161,6 +169,7 @@ td:first-child, th:first-child { text-align: left; }
 /* ---------- methods page ---------- */
 .doc { max-width: 780px; margin: 0 auto; padding: 8px 20px 48px; }
 .doc h2 { margin-top: 2em; padding-top: 0.6em; border-top: 3px solid var(--accent); font-size: 1.25rem; }
+.doc h2.nobar { border-top: none; padding-top: 0; }
 .doc h3 { margin-top: 1.6em; font-size: 1.05rem; }
 .doc .formula { background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--series-1); border-radius: 8px; padding: 10px 14px; font-family: ui-monospace, Consolas, monospace; font-size: 0.92rem; overflow-x: auto; }
 .doc .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 4px 14px 10px; overflow-x: auto; margin: 12px 0; }
@@ -168,3 +177,4 @@ td:first-child, th:first-child { text-align: left; }
 .doc .card caption { text-align: left; font-weight: 600; padding: 8px 0; }
 .doc .result { background: color-mix(in srgb, var(--series-1) 10%, var(--surface-1)); border-radius: 10px; padding: 10px 14px; }
 .doc .fine { font-size: 0.8rem; color: var(--text-secondary); }
+.plot .check[hidden] { display: none; }

@@ -1,0 +1,61 @@
+parameter,jurisdictions,years,definition
+basic_exemption,CA,1985-1987,"Basic personal exemption, deducted from net income."
+employment_deduction_rate_pct,CA,1985-1987,"Employment expense deduction: this percent of employment income, up to employment_deduction_max."
+employment_deduction_max,CA,1985-1987,Ceiling on the employment expense deduction.
+basic_amount,CA ON MB AB BC QC,1988 on,"Basic personal amount. The credit is the amount times credit_rate_pct. Federal, 2020 on: the value is the maximum, which is clawed back to a lower amount for net incomes in the fourth tax bracket (not recorded)."
+credit_rate_pct,CA ON MB AB BC QC,1988 on,"Rate applied to the non-refundable credit amounts (basic amount, CPP/QPP contributions, EI premiums and so on). Outside Quebec it is the lowest bracket rate."
+canada_employment_amount,CA,2006 on,"Canada employment amount: a credit amount equal to employment income, up to this maximum."
+credits_use_federal_amounts,ON MB BC,2000-2002,"1 = the provincial form applies its credit rate to the total of the federal credit amounts (line 335 of the federal return), not to separate provincial amounts."
+cpp_max_contribution,CA,1985-1999,Maximum employee CPP contribution printed on the return (a check on cpp.csv; not used in calculation).
+ui_max_premium,CA,1985-1992,Maximum employee UI premium printed on the return (a check on ei.csv; not used in calculation).
+tax_reduction_max,CA,1985,"Federal tax reduction: federal tax is reduced by up to this amount."
+tax_reduction_phaseout_threshold,CA,1985,"The federal tax reduction shrinks once basic federal tax exceeds this amount."
+tax_reduction_phaseout_rate_pct,CA,1985,Percent of basic federal tax above the threshold by which the reduction shrinks.
+surtax_general_rate_pct,CA,1986-1999,Federal surtax: this percent of basic federal tax.
+surtax_high1_rate_pct,CA,1985-2000,Additional federal surtax: this percent of basic federal tax above surtax_high1_threshold.
+surtax_high1_threshold,CA,1985-2000,See surtax_high1_rate_pct.
+surtax_high2_rate_pct,CA,1985-1986,Second tier of the additional federal surtax: this percent of basic federal tax above surtax_high2_threshold.
+surtax_high2_threshold,CA,1985-1986,See surtax_high2_rate_pct.
+surtax_reduction_base,CA,1998-1999,"Surtax relief = base - rate x (basic federal tax - threshold), not below zero; the general surtax is reduced by fraction_pct of it (1998: at most the general surtax)."
+surtax_reduction_threshold,CA,1998-1999,See surtax_reduction_base.
+surtax_reduction_rate_pct,CA,1998-1999,See surtax_reduction_base.
+surtax_reduction_fraction_pct,CA,1998-1999,See surtax_reduction_base.
+supplement_base,CA,1998-1999,"Supplement to the basic personal amount = fraction_pct of [base - phaseout_rate x (net income - threshold)], not below zero."
+supplement_threshold,CA,1998-1999,See supplement_base.
+supplement_phaseout_rate_pct,CA,1998-1999,See supplement_base.
+supplement_fraction_pct,CA,1998-1999,See supplement_base.
+rate_pct_of_bft,ON MB AB BC,1985-2000,Provincial income tax as a percent of basic federal tax (before 'tax on income').
+surtax1_rate_pct,ON MB AB BC,varies,Provincial surtax: this percent of provincial tax above surtax1_threshold.
+surtax1_threshold,ON MB AB BC,varies,See surtax1_rate_pct.
+surtax2_rate_pct,ON BC,1992 on,Second provincial surtax tier: this percent of provincial tax above surtax2_threshold (added to the first).
+surtax2_threshold,ON BC,1992 on,See surtax2_rate_pct.
+reduction_full_below_taxable_income,ON,1985,No Ontario tax if taxable income is at or below this amount.
+reduction_zero_above_taxable_income,ON,1985,"Between the two amounts, Ontario tax is reduced by half of (this amount - taxable income)."
+reduction_basic_amount,ON,1988 on,"Ontario tax reduction = reduction_basic_multiplier x basic amount - reduction_tax_multiplier x Ontario tax (including surtax), not below zero."
+reduction_basic_multiplier,ON,1988 on,See reduction_basic_amount.
+reduction_tax_multiplier,ON,1988 on,See reduction_basic_amount.
+health_premium_fraction_pct,ON,2004 on,"Percent of the Ontario Health Premium (ontario_health_premium.csv, on taxable income) charged that year: 50 in 2004, the year it began; 100 after."
+net_income_tax_rate_pct,MB,1987-2000,Manitoba tax on net income: this percent of net income.
+surtax_net_income_threshold,MB,1988-2000,"Manitoba surtax applies when net income exceeds this amount: surtax = net income tax - surtax_basic_credit."
+surtax_basic_credit,MB,1988-2000,See surtax_net_income_threshold.
+reduction_basic,MB AB BC,varies,"Basic amount of the provincial low-income tax reduction. Manitoba 1988-2000: reduction = basic - net income tax. Alberta: reduction = basic - reduction_tax_share_pct of Alberta tax. B.C. (2005 on): reduction = basic - reduction_rate_pct x (net income - reduction_base_amount). Never below zero or above the tax."
+reduction_taxable_income_rate_pct,MB,1986,"Reduction = reduction_basic - this percent of taxable income, if taxable income is under reduction_taxable_income_limit."
+reduction_taxable_income_limit,MB,1986,See reduction_taxable_income_rate_pct.
+reduction_exemptions_rate_pct,MB,1987,"Reduction = the larger of reduction_minimum_base and this percent of personal exemptions, minus the net income tax."
+reduction_minimum_base,MB,1987,See reduction_exemptions_rate_pct.
+reduction_net_income_rate_pct,MB,1988-2000,"Percent of net income subtracted from reduction_basic (equal to the net income tax)."
+family_reduction_basic,MB,2001-2007,"Manitoba family tax reduction = basic - family_reduction_net_income_rate_pct of net income, not below zero."
+family_reduction_net_income_rate_pct,MB,2001-2007,See family_reduction_basic.
+family_benefit_basic,MB,2008 on,"Manitoba family tax benefit: a credit amount = basic - family_benefit_net_income_rate_pct of net income, not below zero."
+family_benefit_net_income_rate_pct,MB,2008 on,See family_benefit_basic.
+flat_tax_rate_pct_of_taxable_income,AB,1987-2000,Alberta flat rate tax: this percent of taxable income.
+reduction_tax_share_pct,AB,1985-2000,See reduction_basic.
+health_care_surtax_pct,BC,1986,Health care maintenance surtax: this percent of B.C. tax.
+reduction_base_amount,BC,2005 on,See reduction_basic.
+reduction_rate_pct,BC,2005 on,See reduction_basic.
+reduction_zero_at_net_income,BC,2005 on,Net income at which the B.C. tax reduction reaches zero (printed on the form; a check).
+federal_abatement_pct,QC,1999 on,"Quebec abatement: a Quebec resident's federal tax is reduced by this percent of basic federal tax."
+contributions_credited,QC,1999-2005,"1 = QPP contributions and EI premiums earn a Quebec credit: the larger of the contributions and contributions_minimum_amount is added to the basic amount before credit_rate_pct is applied. From 2008 this relief is built into the basic amount."
+contributions_minimum_amount,QC,1999-2005,"Flat amount claimable in place of the actual contributions (the simplified system's flat amount to 2004; the complementary amount in 2005)."
+worker_deduction_rate_pct,QC,2008 on,"Deduction for workers: this percent of employment income, up to worker_deduction_max, deducted in computing net income."
+worker_deduction_max,QC,2008 on,See worker_deduction_rate_pct.

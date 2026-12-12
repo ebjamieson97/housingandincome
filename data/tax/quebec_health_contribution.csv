@@ -1,0 +1,16 @@
+year,net_income_over,contribution_at_threshold,rate_pct_on_excess,contribution_cap,source,note
+2010,0,25,0,25,TP-1.G-V(2010-12),flat amount; low-income exemption not recorded
+2011,0,100,0,100,TP-1.G-V(2011-12),flat amount; low-income exemption not recorded
+2012,0,200,0,200,TP-1.G-V(2012-12),flat amount; low-income exemption not recorded
+2013,18000,0,5,100,TP-1.D.GR-V(2013-12),
+2013,40000,100,5,200,TP-1.D.GR-V(2013-12),
+2013,130000,200,4,1000,TP-1.D.GR-V(2013-12),
+2014,18175,0,5,100,TP-1.D.GR-V(2014-12),
+2014,40390,100,5,200,TP-1.D.GR-V(2014-12),
+2014,131260,200,4,1000,TP-1.D.GR-V(2014-12),
+2015,18370,0,5,100,TP-1.D.GR-V(2015-12),
+2015,40820,100,5,200,TP-1.D.GR-V(2015-12),
+2015,132650,200,4,1000,TP-1.D.GR-V(2015-12),
+2016,18570,0,5,50,TP-1.D.GR-V(2016-12),
+2016,41265,50,5,175,TP-1.D.GR-V(2016-12),
+2016,134095,175,4,1000,TP-1.D.GR-V(2016-12),

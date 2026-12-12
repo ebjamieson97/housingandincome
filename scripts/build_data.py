@@ -5,6 +5,9 @@ Outputs
   data/processed/housing.csv   one row per city x housing series x year (nominal dollars)
   site/data/data.json          the same data, compacted for the website
 
+Median employment income is also given after income tax, where data/tax/ covers the province and year: the tax a
+single filer with only that employment income would owe (see tax_model.py and data/tax/README.md).
+
 All dollar values are NOMINAL (current dollars). Table 11-10-0239 is published in 2024 constant dollars; it is
 converted back with nominal_t = constant_t x CPI_t / CPI_2024, using the annual all-items CPI for Canada
 (18-10-0005-01), which is the index Statistics Canada uses for its constant-dollar income series.
@@ -19,6 +22,7 @@ from datetime import date
 
 from common import CITIES, PROCESSED, RAW, SITE
 from fetch_cmhc import ABSORBED_YEARS, slug
+from tax_model import TaxModel
 
 CPI_BASE_YEAR = 2024
 
@@ -148,6 +152,8 @@ def build_income():
     cpi = {int(r["year"]): float(r["cpi_all_items_canada"])
            for r in csv.DictReader((RAW / "statcan" / "cpi_18100005.csv").open(encoding="utf-8"))}
     geo_to_city = {c["geo"]: c["id"] for c in CITIES}
+    province = {c["id"]: c["province"] for c in CITIES}
+    tax = TaxModel()
     rows = []
     for r in csv.DictReader((RAW / "statcan" / "income_11100239.csv").open(encoding="utf-8")):
         city = geo_to_city.get(r["geo"])
@@ -160,9 +166,15 @@ def build_income():
             continue
         y = int(r["year"])
         nominal = real * cpi[y] / cpi[CPI_BASE_YEAR]
+        after_tax = ""
+        # The tax model's filer is under 65, so the 65+ group gets no after-tax figure.
+        if (r["income_source"] == "Employment income" and r["age_group"] != "65 years and over"
+                and tax.covers(y, province[city])):
+            after_tax = round(tax.tax(y, province[city], nominal)["after_income_tax"])
         rows.append({
             "city": city, "income_source": r["income_source"], "age_group": r["age_group"], "gender": r["gender"],
-            "year": y, "median_nominal": round(nominal), "median_constant_2024": round(real),
+            "year": y, "median_nominal": round(nominal), "median_after_income_tax": after_tax,
+            "median_constant_2024": round(real),
             "cpi": cpi[y], "quality": r["quality"],
         })
     return rows
@@ -194,15 +206,6 @@ def build_housing():
     return rows
 
 
-def build_census_household_income():
-    out = {}
-    for c in CITIES:
-        h = parse_historical(RAW / "cmhc" / "7.63" / f"{c['id']}.csv")
-        series = h.get("Median Household Income Before Taxes", {})
-        out[c["id"]] = [[y, v] for y, (v, _) in sorted(series.items())]
-    return out
-
-
 def write_csv(path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
@@ -215,7 +218,6 @@ def write_csv(path, rows):
 def main():
     income = build_income()
     housing = build_housing()
-    census_hh = build_census_household_income()
     write_csv(PROCESSED / "income.csv", income)
     write_csv(PROCESSED / "housing.csv", housing)
 
@@ -223,11 +225,17 @@ def main():
     for r in income:
         key = f"{r['income_source']}|{r['age_group']}|{r['gender']}"
         inc_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], r["median_nominal"], r["quality"]])
+    after_tax: dict = {}
+    for r in income:
+        if r["median_after_income_tax"] != "":
+            key = f"{r['income_source']}|{r['age_group']}|{r['gender']}"
+            after_tax.setdefault(r["city"], {}).setdefault(key, []).append(
+                [r["year"], r["median_after_income_tax"], r["quality"]])
     hou_series: dict = {}
     for r in housing:
         key = f"{r['measure']}|{r['sub']}"
         hou_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], round(r["value"]), r["quality"]])
-    for d in (inc_series, hou_series):
+    for d in (inc_series, after_tax, hou_series):
         for city in d.values():
             for s in city.values():
                 s.sort()
@@ -248,9 +256,9 @@ def main():
             "ages": [{"id": a, "label": b} for a, b in AGE_GROUPS],
             "genders": [{"id": a, "label": b} for a, b in GENDERS],
             "series": inc_series,
-            "census_household": census_hh,
-            "census_household_source": "Census of Population / 2011 NHS, via CMHC (HMIP table 7.63). Median "
-                                       "before-tax household income; refers to the calendar year before the census.",
+            "after_tax": after_tax,
+            "after_tax_source": "Income tax a single filer with only this employment income would owe, from the "
+                                "federal and provincial tax forms for each year (data/tax/ in the repository).",
         },
         "housing": {
             "measures": [m | {"subs": [{"id": k, "label": v} for k, v in subs[m["id"]].items()]} for m in MEASURES],

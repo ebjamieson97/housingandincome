@@ -1,0 +1,6 @@
+taxable_income_over,premium_at_threshold,rate_pct_on_excess,premium_cap,source
+20000,0,6,300,5006-c-08e.pdf
+36000,300,6,450,5006-c-08e.pdf
+48000,450,25,600,5006-c-08e.pdf
+72000,600,25,750,5006-c-08e.pdf
+200000,750,25,900,5006-c-08e.pdf

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data &amp; methods · Income vs. Housing</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="topbar">
@@ -40,7 +40,6 @@
   <thead><tr><th>Series</th><th style="text-align:left">Source</th><th>Years</th></tr></thead>
   <tbody>
     <tr><td>Individual median income, by age group, gender and income source</td><td style="text-align:left">Statistics Canada, Table 11-10-0239-01</td><td>1976–2024</td></tr>
-    <tr><td>Household median income</td><td style="text-align:left">Census of Population, via CMHC</td><td>2006, 2011, 2016, 2021</td></tr>
     <tr><td>Median and average rent, by bedrooms</td><td style="text-align:left">CMHC Rental Market Survey</td><td>1990–2026 (Montréal from 1998)</td></tr>
     <tr><td>Average condo rent, by bedrooms</td><td style="text-align:left">CMHC Secondary Rental Market Survey</td><td>2007–2026</td></tr>
     <tr><td>Median price of new homes</td><td style="text-align:left">CMHC Market Absorption Survey</td><td>1990–2022</td></tr>
@@ -60,7 +59,6 @@
 <p>For example, the table gives the 1976 median income of Toronto men aged 25 to 34 as $71,900 in 2024 dollars. The
   CPI was 31.1 in 1976 and 160.9 in 2024, so the raw 1976 median is $71,900 × 31.1 ÷ 160.9 = <strong>$13,897</strong>.</p>
 
-<h3>Why this recovers the true figure</h3>
 <p>Adjusting for inflation multiplies every person's income in a given year by the same number. When every income is
   multiplied by the same number, the middle income is multiplied by that number too. So the published median is
   exactly the raw median times the CPI ratio, and dividing the ratio back out returns the raw median. This is
@@ -73,7 +71,7 @@
     Canada. The first check below confirms it.</li>
 </ul>
 
-<h2>How accurate is it? Two checks</h2>
+<h2 class="nobar">How accurate is it? Two checks</h2>
 
 <h3>Check 1: two editions of the same table agree</h3>
 <p>Statistics Canada once published this same survey series in <em>2011</em> constant dollars (archived Table
@@ -113,7 +111,7 @@
 <p>The city figures swing more from year to year than the national one. That is the survey's sampling error, covered
   next, not an error in the conversion.</p>
 
-<h2>What the conversion cannot fix</h2>
+<h2 class="nobar">What the conversion cannot fix</h2>
 <ul>
   <li><strong>Sampling error.</strong> The income figures come from a sample survey. Small groups, such as women aged
     15 to 24 in one city, can jump several percent from one year to the next by chance. Statistics Canada grades each
@@ -124,6 +122,22 @@
   <li><strong>Definitions.</strong> Medians leave out people with no income. The youngest group was 16 to 24 before
     2022 and is 15 to 24 since. "Men+" and "Women+" include non-binary people, following Statistics Canada.</li>
 </ul>
+
+<h2>Income after income tax</h2>
+<p>With employment income selected, the <strong>After income tax</strong> box subtracts federal and provincial income
+  tax from the median. The tax is what a single person under 65 with no dependants and only that employment income
+  would owe, using the rates, brackets and basic credits on that year's official tax forms.</p>
+<ul>
+  <li>CPP and EI premiums are not subtracted. Benefits paid back to households, such as the GST credit, are not
+    added.</li>
+  <li>The 65+ age group is not offered, because seniors get extra tax credits this calculation leaves out.</li>
+  <li>Ottawa–Gatineau uses Ontario's tax.</li>
+  <li>Years covered: 1985–2024 for Winnipeg, Calgary and Edmonton; 1985 and 1988–2024 for Toronto and Ottawa;
+    1986–2024 for Vancouver; 1999–2003, 2005 and 2008–2024 for Québec and Montréal. Other years have no openly
+    archived tax form.</li>
+</ul>
+<p>The tax tables, their sources and the checks against published figures are in the repository's
+  <a href="https://github.com/ebjamieson97/housingandincome/tree/main/data/tax"><code>data/tax</code></a> folder.</p>
 
 <h2>Notes on the housing measures</h2>
 <ul>
@@ -136,7 +150,6 @@
     It does not cover resales. CMHC stopped the series after 2022.</li>
   <li><strong>Median home value</strong> is each owner's own estimate of what their home would sell for, collected by
     the census every five years.</li>
-  <li><strong>Household income</strong> from the census is for the calendar year before the census.</li>
   <li><strong>Ottawa.</strong> Income covers all of Ottawa–Gatineau. Housing covers the Ontario part only.</li>
   <li><strong>Boundaries.</strong> City boundaries follow the census definition of each period, so the area covered
     grows over time.</li>

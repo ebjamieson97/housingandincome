@@ -1,0 +1,40 @@
+year,province,employment_income,published_income_tax,source,note
+2004,ON,15000,1344,fon-2004 table 3.13,
+2004,ON,30000,4576,fon-2004 table 3.13,
+2004,ON,50000,10398,fon-2004 table 3.13,
+2004,ON,100000,29952,fon-2004 table 3.13,
+2004,MB,15000,1613,fon-2004 table 3.13,
+2004,MB,30000,5443,fon-2004 table 3.13,
+2004,MB,50000,12139,fon-2004 table 3.13,
+2004,MB,100000,32529,fon-2004 table 3.13,
+2004,AB,15000,979,fon-2004 table 3.13,
+2004,AB,30000,4589,fon-2004 table 3.13,
+2004,AB,50000,10507,fon-2004 table 3.13,
+2004,AB,100000,27707,fon-2004 table 3.13,
+2004,BC,15000,1319,fon-2004 table 3.13,
+2004,BC,30000,4397,fon-2004 table 3.13,
+2004,BC,50000,10097,fon-2004 table 3.13,
+2004,BC,100000,28368,fon-2004 table 3.13,
+2008,MB,30000,4830,fon-2008 table 3.10,published table uses a $1000 Canada employment amount; the 2008 return prints $1019 (a $3 difference)
+2008,MB,50000,10977,fon-2008 table 3.10,as above
+2008,AB,30000,3836,fon-2008 table 3.10,as above
+2008,AB,50000,9452,fon-2008 table 3.10,as above
+2008,BC,30000,3595,fon-2008 table 3.10,as above
+2008,BC,50000,8664,fon-2008 table 3.10,as above
+2008,QC,50000,11554,fon-2008 table 3.9,"the published table takes Quebec federal tax as 83.5% of the other-province figure rather than computing it with QPP, QPIP and the Quebec EI rate"
+2008,QC,60000,15391,fon-2008 table 3.9,"the published table takes Quebec federal tax as 83.5% of the other-province figure rather than computing it with QPP, QPIP and the Quebec EI rate"
+2010,QC,50000,11150,fon-2010 table 3.9,"the published table takes Quebec federal tax as 83.5% of the other-province figure rather than computing it with QPP, QPIP and the Quebec EI rate; it also leaves out the $25 health contribution"
+2010,QC,60000,14987,fon-2010 table 3.9,"the published table takes Quebec federal tax as 83.5% of the other-province figure rather than computing it with QPP, QPIP and the Quebec EI rate; it also leaves out the $25 health contribution"
+2012,ON,30000,3679,fon-2012 table 3.9,
+2012,ON,50000,8693,fon-2012 table 3.9,
+2012,MB,30000,4540,fon-2012 table 3.9,
+2012,MB,50000,10250,fon-2012 table 3.9,
+2012,MB,90000,25402,fon-2012 table 3.9,
+2012,AB,30000,3519,fon-2012 table 3.9,
+2012,AB,50000,8709,fon-2012 table 3.9,
+2012,AB,90000,21692,fon-2012 table 3.9,
+2012,BC,30000,3283,fon-2012 table 3.9,the published table leaves out provincial low-income tax reductions; the B.C. tax reduction is worth $16 here
+2012,BC,50000,7891,fon-2012 table 3.9,
+2012,BC,90000,20490,fon-2012 table 3.9,
+2012,QC,30000,4231,fon-2012 table 3.9,"the published table adds the credit for a person living alone (not modelled here), leaves out the $200 health contribution, uses a $1000 deduction for workers (the return prints $1075) and takes Quebec federal tax as 83.5% of the other-province figure"
+2012,QC,50000,10814,fon-2012 table 3.9,"the published table leaves out the $200 health contribution, uses a $1000 deduction for workers (the return prints $1075) and takes Quebec federal tax as 83.5% of the other-province figure"
