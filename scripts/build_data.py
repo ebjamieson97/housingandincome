@@ -36,7 +36,7 @@ AGE_GROUPS = [
     ("55 to 64 years", "55 to 64"),
     ("65 years and over", "65+"),
 ]
-GENDERS = [("Total - Gender", "Everyone"), ("Men+", "Men+"), ("Women+", "Women+")]
+GENDERS = [("Total - Gender", "Everyone"), ("Men+", "Men"), ("Women+", "Women")]
 # The website shows employment income only; income.csv keeps total income as well.
 INCOME_SOURCES = [("Employment income", "Employment income")]
 
