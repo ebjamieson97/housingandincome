@@ -370,9 +370,10 @@ function initControls() {
 
 const VIEWS = ["ratio", "index", "tax", "save"];
 // Fill a measure menu and its type menu with what this city has, keeping the current choice if it can.
+// Census home values are left out: four points, five years apart, are too few to follow savings year by year.
 function fillPair(kind, mSel, sSel, mKey, sKey) {
   const hs = DATA.housing.series[state.city] || {};
-  const ms = DATA.housing.measures.filter((m) => m.kind === kind && m.subs.some((s) => hs[`${m.id}|${s.id}`]?.length));
+  const ms = DATA.housing.measures.filter((m) => m.kind === kind && m.id !== "price_census_median" && m.subs.some((s) => hs[`${m.id}|${s.id}`]?.length));
   mSel.replaceChildren();
   sSel.replaceChildren();
   if (!ms.length) return;
@@ -401,7 +402,7 @@ function syncControls() {
     // Start from the housing already chosen, where it fits.
     const cur = measureById(state.housing);
     if (!state.rent && cur.kind === "rent") { state.rent = state.housing; state.rentSub = state.sub; }
-    if (!state.buy && cur.kind === "price") { state.buy = state.housing; state.buySub = state.sub; }
+    if (!state.buy && cur.kind === "price" && cur.id !== "price_census_median") { state.buy = state.housing; state.buySub = state.sub; }
     fillPair("rent", $("rent-measure"), $("rent-sub"), "rent", "rentSub");
     fillPair("price", $("buy-measure"), $("buy-sub"), "buy", "buySub");
     $("save-down").value = state.down;
