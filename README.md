@@ -1,11 +1,6 @@
 # Income vs. Housing in Canadian Cities
 
-An open map of Canadian cities that compares median income with median rent and home prices over time. Click a city
-to see both series indexed to a base year you choose (base year = 100). Filter income by age group, gender and income
-source, and housing by measure and unit size or dwelling type.
-
-**All figures are in current (nominal) dollars.** No series is adjusted for inflation. Inflation affects income and
-housing alike, so comparing the two raw series is a fair test.
+An open map of Canadian cities that compares median employment income with median rent and home prices over time. Filter income by age group, gender and income source, and housing by measure and unit size or dwelling type.
 
 **Website:** https://ebjamieson97.github.io/housingandincome/
 

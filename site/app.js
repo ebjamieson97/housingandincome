@@ -48,7 +48,7 @@ const markers = {};
 
 const state = {
   city: null,
-  source: "Total income",
+  source: "Employment income", // the only income source the site shows
   age: "15 years and over",
   gender: "Total - Gender",
   housing: "rent_median",
@@ -83,9 +83,8 @@ function toMap(arr) {
 function ageLabel(id) { return DATA.income.ages.find((a) => a.id === id)?.label ?? id; }
 function genderLabel(id) { return DATA.income.genders.find((g) => g.id === id)?.label ?? id; }
 
-// After-tax income exists only for individual employment income.
 // The tax is worked out for a filer under 65, so the 65+ group is left out.
-function canTax() { return state.source === "Employment income" && state.age !== "65 years and over"; }
+function canTax() { return state.age !== "65 years and over"; }
 const DEDUCTIONS = ["tax", "cpp", "ei"];
 const inQuebec = () => cityById(state.city)?.province === "QC";
 const deductionName = (k) => ({ tax: "income tax", cpp: inQuebec() ? "QPP" : "CPP", ei: inQuebec() ? "EI + QPIP" : "EI" })[k];
@@ -126,8 +125,7 @@ function incomeName() {
   const who = [];
   if (state.gender !== "Total - Gender") who.push(genderLabel(state.gender).toLowerCase());
   if (state.age !== "15 years and over") who.push("aged " + ageLabel(state.age));
-  const src = state.source === "Employment income" ? "employment income" : "income";
-  return `Median ${src}${deductOn().length ? " after " + listNames(deductOn()) : ""}${who.length ? ", " + who.join(" ") : ""}`;
+  return `Median employment income${deductOn().length ? " after " + listNames(deductOn()) : ""}${who.length ? ", " + who.join(" ") : ""}`;
 }
 function housingName() {
   const m = measureById(state.housing);
@@ -139,7 +137,7 @@ function housingName() {
 function writeHash() {
   if (!state.city) { history.replaceState(null, "", location.pathname); return; }
   const p = new URLSearchParams({
-    city: state.city, src: state.source, age: state.age, gender: state.gender,
+    city: state.city, age: state.age, gender: state.gender,
     housing: state.housing, sub: state.sub, base: state.base ?? "", view: state.view,
   });
   for (const k of DEDUCTIONS) if (state[k]) p.set(k, "1");
@@ -149,7 +147,6 @@ function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (!p.get("city") || !cityById(p.get("city"))) return;
   state.city = p.get("city");
-  if (p.get("src")) state.source = p.get("src");
   if (p.get("age")) state.age = p.get("age");
   if (p.get("gender")) state.gender = p.get("gender");
   if (p.get("housing") && measureById(p.get("housing"))) state.housing = p.get("housing");
@@ -203,7 +200,6 @@ function highlightMarker() {
 function initControls() {
   for (const a of DATA.income.ages) option($("age"), a.id, a.label);
   for (const g of DATA.income.genders) option($("gender"), g.id, g.label);
-  for (const s of DATA.income.income_sources) option($("source"), s.id, s.label);
   for (const m of DATA.housing.measures) option($("housing-measure"), m.id, m.label);
 
   const btns = $("city-buttons");
@@ -221,7 +217,6 @@ function initControls() {
 
   $("age").addEventListener("change", (e) => { state.age = e.target.value; render(); });
   $("gender").addEventListener("change", (e) => { state.gender = e.target.value; render(); });
-  $("source").addEventListener("change", (e) => { state.source = e.target.value; render(); });
   for (const k of DEDUCTIONS) $(k).addEventListener("change", (e) => { state[k] = e.target.checked; render(); });
   $("housing-measure").addEventListener("change", (e) => {
     state.housing = e.target.value;
@@ -261,8 +256,7 @@ function selectCity(id) {
 function syncControls() {
   $("age").value = state.age;
   $("gender").value = state.gender;
-  $("source").value = state.source;
-  const why = canTax() ? "" : "Available for employment income, ages under 65";
+  const why = canTax() ? "" : "Not available for the 65+ group";
   if (state.view === "tax" && !canTax()) state.view = "ratio";
   const taxView = state.view === "tax";
   if (taxView) state.tax = true; // that view always counts income tax, so the tiles do too

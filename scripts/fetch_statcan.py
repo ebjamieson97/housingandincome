@@ -3,7 +3,7 @@
 - 11-10-0239-01  Income of individuals by age group, gender and income source (2024 constant dollars)
 - 18-10-0005-01  Consumer Price Index, annual average (used to convert 11-10-0239 back to nominal dollars)
 - 11-10-0159-01  (archived) the same income series in 2011 constant dollars, for the accuracy check
-- 11-10-0008-01  Tax filers' median total income in current dollars, for the accuracy check
+- 11-10-0031-01  Tax filers' median employment income in current dollars, for the accuracy check
 
 Outputs (small, committed):
   data/raw/statcan/income_11100239.csv
@@ -86,7 +86,7 @@ def fetch_income_2011_vintage() -> None:
         w = csv.writer(f)
         w.writerow(["year", "geo", "age_group", "sex", "median_constant_2011", "uom"])
         for r in rows(download_table(pid), pid):
-            if (r["Income recipient"] == "Median income of recipients" and r["Income source"] == "Total income"
+            if (r["Income recipient"] == "Median income of recipients" and r["Income source"] == "Earnings"  # the older name for employment income
                     and r["GEO"] in geos and r["VALUE"]):
                 w.writerow([r["REF_DATE"], r["GEO"], r["Age group"], r["Sex"], r["VALUE"], r["UOM"]])
                 n += 1
@@ -94,19 +94,26 @@ def fetch_income_2011_vintage() -> None:
 
 
 def fetch_t1ff() -> None:
-    """Table 11-10-0008 (tax filers, current dollars): median total income, both sexes, all ages.
+    """Table 11-10-0031 (tax filers, current dollars): median employment income, both sexes, all ages.
 
     Used only as an independent check on the converted income series.
     """
-    geos = [("Canada", 1)] + [(c["geo"], c["t1ff"]) for c in CITIES]
-    payload = [{"productId": 11100008, "coordinate": f"{m}.1.1.15.0.0.0.0.0.0", "latestN": 40} for _, m in geos]
+    pid = 11100031
+    meta = http_post_json(f"{WDS}/getCubeMetadata", [{"productId": pid}])[0]["object"]
+    member = {m["memberNameEn"]: m["memberId"] for m in meta["dimension"][0]["member"]}
+    stat = next(m["memberId"] for m in meta["dimension"][2]["member"]
+                if m["memberNameEn"] == "Median employment income of tax filers with employment income")
+    names = {"Ottawa-Gatineau, Ontario/Quebec": "Ottawa - Gatineau, combined Ontario/Quebec"}
+    geos = ["Canada"] + [c["geo"] for c in CITIES]
+    payload = [{"productId": pid, "coordinate": f"{member[names.get(g, g)]}.1.{stat}.0.0.0.0.0.0.0", "latestN": 40}
+               for g in geos]
     res = http_post_json(f"{WDS}/getDataFromCubePidCoordAndLatestNPeriods", payload)
     by_coord = {r["object"]["coordinate"]: r["object"]["vectorDataPoint"] for r in res if r["status"] == "SUCCESS"}
-    out = RAW / "statcan" / "t1ff_median_11100008.csv"
+    out = RAW / "statcan" / "t1ff_median_employment_11100031.csv"
     with out.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["year", "geo", "median_total_income_current_dollars"])
-        for (geo, m), p in zip(geos, payload):
+        w.writerow(["year", "geo", "median_employment_income_current_dollars"])
+        for geo, p in zip(geos, payload):
             for pt in by_coord[p["coordinate"]]:
                 if pt["value"] is not None:
                     w.writerow([pt["refPer"][:4], geo, pt["value"]])

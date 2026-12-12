@@ -7,7 +7,7 @@ Two checks, written to site/data/checks.json for the methodology page:
    same current-dollar median. Only cells defined the same way in both tables are compared: age groups 25-34 to 65+,
    years 1976-2005 (Statistics Canada later revised 2006-2011).
 
-2. Independent source. Table 11-10-0008 (tax filers) publishes median total income directly in current dollars from
+2. Independent source. Table 11-10-0031 (tax filers) publishes median employment income directly in current dollars from
    2000. It counts a slightly different population, so it checks the level, not the last percent.
 """
 from __future__ import annotations
@@ -29,14 +29,14 @@ def load():
     cpi = {int(r["year"]): float(r["cpi_all_items_canada"]) for r in csv.DictReader((sc / "cpi_18100005.csv").open(encoding="utf-8"))}
     new = {}
     for r in csv.DictReader((sc / "income_11100239.csv").open(encoding="utf-8")):
-        if r["income_source"] == "Total income" and r["median_constant_2024"]:
+        if r["income_source"] == "Employment income" and r["median_constant_2024"]:
             new[(r["geo"], r["age_group"], r["gender"], int(r["year"]))] = float(r["median_constant_2024"])
     old = {}
     for r in csv.DictReader((sc / "income_11100159_2011_dollars.csv").open(encoding="utf-8")):
         old[(r["geo"], r["age_group"], SEX[r["sex"]], int(r["year"]))] = float(r["median_constant_2011"])
     t1 = {}
-    for r in csv.DictReader((sc / "t1ff_median_11100008.csv").open(encoding="utf-8")):
-        t1[(r["geo"], int(r["year"]))] = float(r["median_total_income_current_dollars"])
+    for r in csv.DictReader((sc / "t1ff_median_employment_11100031.csv").open(encoding="utf-8")):
+        t1[(r["geo"], int(r["year"]))] = float(r["median_employment_income_current_dollars"])
     return cpi, new, old, t1
 
 
@@ -65,7 +65,7 @@ def main() -> None:
         rows1.append({"year": y, "cpi": cpi[y], "v2011": v2011, "raw_from_2011": round(a), "v2024": v2024,
                       "raw_from_2024": round(b), "diff": round(b - a), "diff_pct": round((b - a) / a * 100, 2)})
     check1 = {
-        "example_label": "Toronto, men aged 25 to 34, median total income",
+        "example_label": "Toronto, men aged 25 to 34, median employment income",
         "cpi_2011": cpi[2011], "cpi_2024": cpi[2024],
         "rows": rows1,
         "summary": {

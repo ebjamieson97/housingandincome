@@ -1,0 +1,209 @@
+year,geo,median_employment_income_current_dollars
+2000,Canada,23200.0
+2001,Canada,23900.0
+2002,Canada,24300.0
+2003,Canada,24800.0
+2004,Canada,25400.0
+2005,Canada,26300.0
+2006,Canada,27400.0
+2007,Canada,28410.0
+2008,Canada,29390.0
+2009,Canada,29020.0
+2010,Canada,29730.0
+2011,Canada,30640.0
+2012,Canada,31660.0
+2013,Canada,32410.0
+2014,Canada,33180.0
+2015,Canada,33670.0
+2016,Canada,34050.0
+2017,Canada,35000.0
+2018,Canada,36300.0
+2019,Canada,36960.0
+2020,Canada,37080.0
+2021,Canada,40870.0
+2022,Canada,43060.0
+2023,Canada,45050.0
+2000,"Québec, Quebec",24000.0
+2001,"Québec, Quebec",24900.0
+2002,"Québec, Quebec",26000.0
+2003,"Québec, Quebec",26600.0
+2004,"Québec, Quebec",27400.0
+2005,"Québec, Quebec",28300.0
+2006,"Québec, Quebec",28900.0
+2007,"Québec, Quebec",29740.0
+2008,"Québec, Quebec",31250.0
+2009,"Québec, Quebec",31730.0
+2010,"Québec, Quebec",32330.0
+2011,"Québec, Quebec",33140.0
+2012,"Québec, Quebec",33880.0
+2013,"Québec, Quebec",34900.0
+2014,"Québec, Quebec",35650.0
+2015,"Québec, Quebec",36010.0
+2016,"Québec, Quebec",36980.0
+2017,"Québec, Quebec",38050.0
+2018,"Québec, Quebec",39530.0
+2019,"Québec, Quebec",41290.0
+2020,"Québec, Quebec",42070.0
+2021,"Québec, Quebec",45280.0
+2022,"Québec, Quebec",48710.0
+2023,"Québec, Quebec",50440.0
+2000,"Montréal, Quebec",23600.0
+2001,"Montréal, Quebec",24300.0
+2002,"Montréal, Quebec",24800.0
+2003,"Montréal, Quebec",25200.0
+2004,"Montréal, Quebec",25800.0
+2005,"Montréal, Quebec",26400.0
+2006,"Montréal, Quebec",27000.0
+2007,"Montréal, Quebec",27760.0
+2008,"Montréal, Quebec",28730.0
+2009,"Montréal, Quebec",28840.0
+2010,"Montréal, Quebec",29380.0
+2011,"Montréal, Quebec",30070.0
+2012,"Montréal, Quebec",30760.0
+2013,"Montréal, Quebec",31370.0
+2014,"Montréal, Quebec",31900.0
+2015,"Montréal, Quebec",32450.0
+2016,"Montréal, Quebec",33120.0
+2017,"Montréal, Quebec",33990.0
+2018,"Montréal, Quebec",35340.0
+2019,"Montréal, Quebec",36660.0
+2020,"Montréal, Quebec",36640.0
+2021,"Montréal, Quebec",40830.0
+2022,"Montréal, Quebec",44280.0
+2023,"Montréal, Quebec",46140.0
+2008,"Ottawa-Gatineau, Ontario/Quebec",37550.0
+2009,"Ottawa-Gatineau, Ontario/Quebec",38360.0
+2010,"Ottawa-Gatineau, Ontario/Quebec",39100.0
+2011,"Ottawa-Gatineau, Ontario/Quebec",39950.0
+2012,"Ottawa-Gatineau, Ontario/Quebec",40300.0
+2013,"Ottawa-Gatineau, Ontario/Quebec",40440.0
+2014,"Ottawa-Gatineau, Ontario/Quebec",40740.0
+2015,"Ottawa-Gatineau, Ontario/Quebec",41130.0
+2016,"Ottawa-Gatineau, Ontario/Quebec",41780.0
+2017,"Ottawa-Gatineau, Ontario/Quebec",42770.0
+2018,"Ottawa-Gatineau, Ontario/Quebec",44520.0
+2019,"Ottawa-Gatineau, Ontario/Quebec",45500.0
+2020,"Ottawa-Gatineau, Ontario/Quebec",47490.0
+2021,"Ottawa-Gatineau, Ontario/Quebec",50960.0
+2022,"Ottawa-Gatineau, Ontario/Quebec",52780.0
+2023,"Ottawa-Gatineau, Ontario/Quebec",55450.0
+2000,"Toronto, Ontario",27500.0
+2001,"Toronto, Ontario",28100.0
+2002,"Toronto, Ontario",28200.0
+2003,"Toronto, Ontario",28500.0
+2004,"Toronto, Ontario",29000.0
+2005,"Toronto, Ontario",29600.0
+2006,"Toronto, Ontario",30100.0
+2007,"Toronto, Ontario",30950.0
+2008,"Toronto, Ontario",31450.0
+2009,"Toronto, Ontario",30670.0
+2010,"Toronto, Ontario",31150.0
+2011,"Toronto, Ontario",31950.0
+2012,"Toronto, Ontario",32670.0
+2013,"Toronto, Ontario",33030.0
+2014,"Toronto, Ontario",33660.0
+2015,"Toronto, Ontario",34520.0
+2016,"Toronto, Ontario",35310.0
+2017,"Toronto, Ontario",36090.0
+2018,"Toronto, Ontario",37600.0
+2019,"Toronto, Ontario",37550.0
+2020,"Toronto, Ontario",37410.0
+2021,"Toronto, Ontario",41730.0
+2022,"Toronto, Ontario",43270.0
+2023,"Toronto, Ontario",45180.0
+2000,"Winnipeg, Manitoba",23100.0
+2001,"Winnipeg, Manitoba",23900.0
+2002,"Winnipeg, Manitoba",24400.0
+2003,"Winnipeg, Manitoba",25000.0
+2004,"Winnipeg, Manitoba",25900.0
+2005,"Winnipeg, Manitoba",26500.0
+2006,"Winnipeg, Manitoba",28000.0
+2007,"Winnipeg, Manitoba",29030.0
+2008,"Winnipeg, Manitoba",30250.0
+2009,"Winnipeg, Manitoba",30870.0
+2010,"Winnipeg, Manitoba",31340.0
+2011,"Winnipeg, Manitoba",32020.0
+2012,"Winnipeg, Manitoba",33090.0
+2013,"Winnipeg, Manitoba",33770.0
+2014,"Winnipeg, Manitoba",34520.0
+2015,"Winnipeg, Manitoba",35130.0
+2016,"Winnipeg, Manitoba",35350.0
+2017,"Winnipeg, Manitoba",36170.0
+2018,"Winnipeg, Manitoba",36600.0
+2019,"Winnipeg, Manitoba",36970.0
+2020,"Winnipeg, Manitoba",36780.0
+2021,"Winnipeg, Manitoba",39350.0
+2022,"Winnipeg, Manitoba",40690.0
+2023,"Winnipeg, Manitoba",42700.0
+2000,"Calgary, Alberta",26300.0
+2001,"Calgary, Alberta",27800.0
+2002,"Calgary, Alberta",28500.0
+2003,"Calgary, Alberta",28900.0
+2004,"Calgary, Alberta",30000.0
+2005,"Calgary, Alberta",31500.0
+2006,"Calgary, Alberta",34300.0
+2007,"Calgary, Alberta",36660.0
+2008,"Calgary, Alberta",38650.0
+2009,"Calgary, Alberta",38160.0
+2010,"Calgary, Alberta",38740.0
+2011,"Calgary, Alberta",40000.0
+2012,"Calgary, Alberta",41970.0
+2013,"Calgary, Alberta",43020.0
+2014,"Calgary, Alberta",44360.0
+2015,"Calgary, Alberta",43800.0
+2016,"Calgary, Alberta",42140.0
+2017,"Calgary, Alberta",42620.0
+2018,"Calgary, Alberta",43710.0
+2019,"Calgary, Alberta",43870.0
+2020,"Calgary, Alberta",42330.0
+2021,"Calgary, Alberta",46000.0
+2022,"Calgary, Alberta",47680.0
+2023,"Calgary, Alberta",48890.0
+2000,"Edmonton, Alberta",24500.0
+2001,"Edmonton, Alberta",26200.0
+2002,"Edmonton, Alberta",27100.0
+2003,"Edmonton, Alberta",27800.0
+2004,"Edmonton, Alberta",29000.0
+2005,"Edmonton, Alberta",30800.0
+2006,"Edmonton, Alberta",33300.0
+2007,"Edmonton, Alberta",36000.0
+2008,"Edmonton, Alberta",38240.0
+2009,"Edmonton, Alberta",38350.0
+2010,"Edmonton, Alberta",39270.0
+2011,"Edmonton, Alberta",40650.0
+2012,"Edmonton, Alberta",42440.0
+2013,"Edmonton, Alberta",43750.0
+2014,"Edmonton, Alberta",45060.0
+2015,"Edmonton, Alberta",44810.0
+2016,"Edmonton, Alberta",43650.0
+2017,"Edmonton, Alberta",44220.0
+2018,"Edmonton, Alberta",45250.0
+2019,"Edmonton, Alberta",45470.0
+2020,"Edmonton, Alberta",43690.0
+2021,"Edmonton, Alberta",47640.0
+2022,"Edmonton, Alberta",48660.0
+2023,"Edmonton, Alberta",49660.0
+2000,"Vancouver, British Columbia",25000.0
+2001,"Vancouver, British Columbia",25300.0
+2002,"Vancouver, British Columbia",25400.0
+2003,"Vancouver, British Columbia",25400.0
+2004,"Vancouver, British Columbia",25800.0
+2005,"Vancouver, British Columbia",26700.0
+2006,"Vancouver, British Columbia",28300.0
+2007,"Vancouver, British Columbia",29480.0
+2008,"Vancouver, British Columbia",30110.0
+2009,"Vancouver, British Columbia",29570.0
+2010,"Vancouver, British Columbia",29410.0
+2011,"Vancouver, British Columbia",30000.0
+2012,"Vancouver, British Columbia",30650.0
+2013,"Vancouver, British Columbia",31450.0
+2014,"Vancouver, British Columbia",32230.0
+2015,"Vancouver, British Columbia",33340.0
+2016,"Vancouver, British Columbia",34160.0
+2017,"Vancouver, British Columbia",35470.0
+2018,"Vancouver, British Columbia",36620.0
+2019,"Vancouver, British Columbia",37300.0
+2020,"Vancouver, British Columbia",38770.0
+2021,"Vancouver, British Columbia",43810.0
+2022,"Vancouver, British Columbia",45660.0
+2023,"Vancouver, British Columbia",47610.0

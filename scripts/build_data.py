@@ -37,7 +37,8 @@ AGE_GROUPS = [
     ("65 years and over", "65+"),
 ]
 GENDERS = [("Total - Gender", "Everyone"), ("Men+", "Men+"), ("Women+", "Women+")]
-INCOME_SOURCES = [("Total income", "Total income"), ("Employment income", "Employment income")]
+# The website shows employment income only; income.csv keeps total income as well.
+INCOME_SOURCES = [("Employment income", "Employment income")]
 
 RENT_COLUMNS = {"Studio": "studio", "1 Bedroom": "1br", "2 Bedroom": "2br", "3 Bedroom +": "3br", "Total": "total"}
 RENT_LABELS = {"studio": "Studio", "1br": "1 bedroom", "2br": "2 bedrooms", "3br": "3+ bedrooms", "total": "All unit sizes"}
@@ -226,6 +227,8 @@ def main():
 
     inc_series: dict = {}
     for r in income:
+        if r["income_source"] not in dict(INCOME_SOURCES):
+            continue
         key = f"{r['income_source']}|{r['age_group']}|{r['gender']}"
         inc_series.setdefault(r["city"], {}).setdefault(key, []).append([r["year"], r["median_nominal"], r["quality"]])
     deductions: dict = {}   # [year, income tax, CPP/QPP, EI (+QPIP)] on the median
