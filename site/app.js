@@ -490,6 +490,7 @@ function drawChart(d) {
   const span = x1 - x0;
   const stepX = span <= 6 ? 1 : span <= 12 ? 2 : span <= 30 ? 5 : 10;
   for (let yr = Math.ceil(x0 / stepX) * stepX; yr <= x1; yr += stepX) {
+    if (yr !== x0 && X(yr) - X(x0) < 38) continue; // too close to the starting-year label
     svg.appendChild(el("text", { x: X(yr), y: H - 8, "text-anchor": "middle", class: "tick" }, String(yr)));
   }
   if (Math.ceil(x0 / stepX) * stepX !== x0) {
