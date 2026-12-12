@@ -62,8 +62,8 @@ const state = {
   // "save": savings after rent against the down payment on a home
   view: "ratio",
   rent: null, rentSub: null, buy: null, buySub: null, // what the "save" view rents and buys
-  keep: 100, // percent of income left after rent that is saved
-  ret: 0, // annual return on savings, percent
+  keep: 30, // percent of income left after rent that is saved
+  ret: 7, // annual return on savings, percent
   win0: 2010, win1: 2020, // years the time-to-save estimates take their trends from
   saveAge: "15 years and over", // age group in the time-to-save view: all ages unless changed
 };
@@ -216,8 +216,8 @@ function writeHash() {
   if (state.mort) { p.set("mort", state.mort); p.set("down", state.down); p.set("term", state.term); }
   if (state.view === "save") {
     p.set("down", state.down);
-    if (state.keep !== 100) p.set("keep", state.keep);
-    if (state.ret) p.set("ret", state.ret);
+    p.set("keep", state.keep);
+    p.set("ret", state.ret);
     if (state.win0 !== 2010 || state.win1 !== 2020) { p.set("from", state.win0); p.set("to", state.win1); }
     if (state.saveAge !== "15 years and over") p.set("sage", state.saveAge);
     for (const k of ["rent", "rentSub", "buy", "buySub"]) if (state[k]) p.set(k, state[k]);
@@ -242,7 +242,7 @@ function readHash() {
   for (const k of ["rent", "rentSub", "buy", "buySub"]) if (p.get(k)) state[k] = p.get(k);
   if (Number(p.get("keep")) >= 1 && Number(p.get("keep")) <= 100) state.keep = Number(p.get("keep"));
   if (Number(p.get("from")) > 1900 && Number(p.get("to")) > Number(p.get("from"))) { state.win0 = Number(p.get("from")); state.win1 = Number(p.get("to")); }
-  if (Number(p.get("ret")) > 0 && Number(p.get("ret")) <= 30) state.ret = Number(p.get("ret"));
+  if (p.get("ret") && Number(p.get("ret")) >= 0 && Number(p.get("ret")) <= 30) state.ret = Number(p.get("ret"));
 }
 
 // ---------- map ----------
@@ -326,7 +326,7 @@ function initControls() {
   }
   $("rent-sub").addEventListener("change", (e) => { state.rentSub = e.target.value; render(); });
   $("keep").addEventListener("change", (e) => {
-    state.keep = Math.min(100, Math.max(1, Number(e.target.value) || 100));
+    state.keep = Math.min(100, Math.max(1, Number(e.target.value) || 30));
     render();
   });
   $("ret").addEventListener("change", (e) => {
@@ -450,7 +450,14 @@ function syncControls() {
 }
 
 // ---------- render ----------
+// Redrawing empties the charts for a moment, which lets the page jump to the top; put the scroll back after.
 function render() {
+  const panel = $("panel"), top = panel.scrollTop, x = window.scrollX, y = window.scrollY;
+  draw();
+  panel.scrollTop = top;
+  if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+}
+function draw() {
   highlightMarker();
   writeHash();
   if (!state.city) {
