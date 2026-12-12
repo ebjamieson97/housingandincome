@@ -547,22 +547,30 @@ function filled(m) {
   });
   return out;
 }
-// Someone renting in the city saves income left after rent, from the starting year b on.
-// Each year the total saved is set against the down payment on a home at that year's price.
-// Savings held at the start of a year earn the annual return entered.
-function saveRun(b, inc, rent, price) {
-  const pts = [];
+// Someone renting in the city saves income left after rent, from the starting year s on. Savings held at the
+// start of a year earn the annual return entered. Each year the total saved is set against the down payment on
+// a home at that year's price. Past the last year of a series its trend stands in (`trend` marks those years).
+// The run stops the year the savings get there (`hit`), after a century, or at a hole in the data (`gap`).
+function savePath(s, inc, rent, price) {
+  const I = trend(inc, s), R = trend(rent, s), P = trend(price, s), M = DATA.mortgage;
+  const at = (T, m, y) => m.get(y) || (y > T.last ? { v: T.at(y), q: "", est: true } : null);
+  const out = { pts: [], hit: null, gap: false, end: Math.min(I.last, R.last) };
   let saved = 0;
-  for (let y = b; inc.has(y) && rent.has(y); y++) {
-    const left = inc.get(y).v - rent.get(y).v * 12;
+  for (let y = s; y < s + 100; y++) {
+    const i = at(I, inc, y), r = at(R, rent, y), p = at(P, price, y);
+    if (!i || !r) { out.gap = true; break; }
+    const left = i.v - r.v * 12;
     const flow = left > 0 ? left * state.keep / 100 : left;
     const gain = saved * state.ret / 100;
     saved = Math.max(0, saved + gain + flow); // a year in the red eats savings but leaves no debt
-    const p = price.get(y);
-    const share = p ? Math.max(state.down / 100, DATA.mortgage.rules[y] ? minDown(y, p.v) : 0) : null;
-    pts.push({ year: y, inc: inc.get(y), rent: rent.get(y), flow, gain, saved, price: p, share, need: p ? p.v * share : null });
+    const ry = Math.min(y, M.last_year);
+    const share = p ? Math.max(state.down / 100, M.rules[ry] ? minDown(ry, p.v) : 0) : null;
+    const pt = { year: y, inc: i, rent: r, flow, gain, saved, price: p, share, need: p ? p.v * share : null,
+                 trend: y > Math.min(I.last, R.last, P.last) };
+    out.pts.push(pt);
+    if (p && saved >= pt.need) { out.hit = pt; break; }
   }
-  return pts;
+  return out;
 }
 // A series carried past its last year on a straight line: the least-squares slope of its years from
 // `from` on (its last five at least), continued from the last actual value.
@@ -574,29 +582,14 @@ function trend(m, from) {
   const slope = den ? fit.reduce((s, y) => s + (y - mx) * (m.get(y).v - my), 0) / den : 0;
   return { last, at: (y) => (m.has(y) ? m.get(y).v : y > last ? Math.max(0, m.get(last).v + slope * (y - last)) : null) };
 }
-// Years to save from starting year s, running past the data on those trends if it has to.
-// `est` says the answer rests on a trend; n is Infinity if a century is not enough.
-function saveYears(s, inc, rent, price) {
-  const I = trend(inc, s), R = trend(rent, s), P = trend(price, s), M = DATA.mortgage;
-  let saved = 0;
-  for (let y = s; y < s + 100; y++) {
-    const i = I.at(y), r = R.at(y), p = P.at(y);
-    if (i == null || r == null) return null;
-    const left = i - r * 12;
-    saved = Math.max(0, saved * (1 + state.ret / 100) + (left > 0 ? left * state.keep / 100 : left));
-    if (p == null) continue;
-    const ry = Math.min(y, M.last_year);
-    const share = Math.max(state.down / 100, M.rules[ry] ? minDown(ry, p) : 0);
-    if (saved >= p * share) return { n: y - s + 1, year: y, est: y > Math.min(I.last, R.last, P.last) };
-  }
-  return { n: Infinity, year: null, est: true };
-}
 function renderSave() {
   const hs = DATA.housing.series[state.city] || {};
   const inc = filled(incomeSeries());
   const rent = filled(toMap(hs[`${state.rent}|${state.rentSub}`]));
   const price = filled(toMap(hs[`${state.buy}|${state.buySub}`]));
-  const years = [...inc.keys()].filter((y) => rent.has(y)).sort((a, b) => a - b);
+  // Starting years: those with income and rent, up to the last year with a home price.
+  const lastPrice = Math.max(...price.keys());
+  const years = [...inc.keys()].filter((y) => rent.has(y) && y <= lastPrice).sort((a, b) => a - b);
   const base = $("base"), tiles = $("tiles"), msg = $("message");
   tiles.replaceChildren();
   msg.hidden = true;
@@ -629,32 +622,34 @@ function renderSave() {
   writeHash();
   if (isEst(b)) $("chart-note").textContent = saveNote + " " + estNote(years.find((y) => y > b && !isEst(y)));
 
-  const all = saveRun(b, inc, rent, price);
-  const priced = all.filter((p) => p.need != null);
-  const hit = priced.find((p) => p.saved >= p.need);
-  const lastP = priced[priced.length - 1];
-  // The chart stops at the year the savings get there, or at the last year with a home price.
-  const stop = hit ? hit.year : lastP ? lastP.year : all[all.length - 1].year;
-  const pts = all.filter((p) => p.year <= stop), last = pts[pts.length - 1];
+  const path = savePath(b, inc, rent, price), all = path.pts;
+  const lastP = all.findLast((p) => !p.trend && p.need != null); // last year with actual figures and a home price
+  const hit = lastP ? path.hit : null, real = hit && !hit.trend;
+  // The chart runs to the year the savings get there, on trends past the data if it has to (drawn dashed).
+  // If a century is not enough it stops at the last year with a home price.
+  const stop = hit ? hit.year : lastP ? lastP.year : path.end;
+  const pts = all.filter((p) => p.year <= stop);
+  const now = real ? hit : lastP || pts[pts.length - 1]; // the tiles stay on actual figures
   const yrs = (n) => n + (n === 1 ? " year" : " years");
-  const guess = hit || !lastP ? null : saveYears(b, inc, rent, price);
+  if (hit && !real) $("chart-note").textContent += " Dashed: estimates, with income, rent and the home price continued on their trends.";
   tiles.append(
     !lastP ? tile("Time to save", "var(--city)", "–", `no price from ${b} on`)
-      : hit ? tile("Time to save", "var(--city)", yrs(hit.year - b + 1), `${b} → ${hit.year}`)
-      : tile("Time to save", "var(--city)", !guess ? "Not yet" : guess.year ? "About " + yrs(guess.n) : "Over 99 years",
-          `estimate · not there by ${lastP.year}`),
-    tile(`Saved by ${last.year}`, "var(--city)", fmtMoney(last.saved), (state.keep === 100 ? "" : state.keep + "% of ") + "income less rent"),
-    lastP ? tile(`Down payment, ${(hit || lastP).year}`, "var(--series-2)", fmtMoney((hit || lastP).need),
-        `${Math.round((hit || lastP).share * 100)}% of ${fmtMoney((hit || lastP).price.v)}`)
+      : real ? tile("Time to save", "var(--city)", yrs(hit.year - b + 1), `${b} → ${hit.year}`)
+      : hit ? tile("Time to save", "var(--city)", "About " + yrs(hit.year - b + 1), `estimate · ${b} → ${hit.year}`)
+      : tile("Time to save", "var(--city)", path.gap ? "Not yet" : "Over 99 years", `estimate · not there by ${lastP.year}`),
+    tile(`Saved by ${now.year}`, "var(--city)", fmtMoney(now.saved), (state.keep === 100 ? "" : state.keep + "% of ") + "income less rent"),
+    lastP ? tile(`Down payment, ${now.year}`, "var(--series-2)", fmtMoney(now.need),
+        `${Math.round(now.share * 100)}% of ${fmtMoney(now.price.v)}`)
       : tile("Down payment", "var(--series-2)", "–", ""),
   );
   lastChart = { save: pts, hit, base: b, freqCensus: false };
   drawChart(lastChart);
   // The same run from every starting year: how long it took, or an estimate of how long it will take.
   lastStarts = years.map((s) => {
-    const run = saveRun(s, inc, rent, price).filter((p) => p.need != null);
-    const got = run.length ? saveYears(s, inc, rent, price) : null;
-    return got && { start: s, hit: !got.est, n: got.n, year: got.year, end: run[run.length - 1] };
+    const run = savePath(s, inc, rent, price), h = run.hit;
+    const end = run.pts.findLast((p) => !p.trend && p.need != null);
+    if (!end || (run.gap && !h)) return null;
+    return { start: s, hit: !!h && !h.trend, n: h ? h.year - s + 1 : Infinity, year: h ? h.year : null, end };
   }).filter(Boolean);
   $("starts").hidden = !lastStarts.length;
   drawStarts();
@@ -669,7 +664,7 @@ function renderSave() {
   const body = t.createTBody();
   for (const p of pts) {
     const r = body.insertRow();
-    for (const v of [p.year, fmtMoney(p.inc.v), fmtMoney(p.rent.v * 12), fmtMoney(p.flow), ...(state.ret ? [fmtMoney(p.gain)] : []), fmtMoney(p.saved),
+    for (const v of [p.trend ? p.year + " (estimate)" : p.year, fmtMoney(p.inc.v), fmtMoney(p.rent.v * 12), fmtMoney(p.flow), ...(state.ret ? [fmtMoney(p.gain)] : []), fmtMoney(p.saved),
                      p.price ? fmtMoney(p.price.v) : "–", p.need != null ? fmtMoney(p.need) : "–"]) {
       r.insertCell().textContent = String(v);
     }
@@ -1006,7 +1001,7 @@ function showTip(i) {
   const note = (o) => (o.q ? " · grade " + o.q : "") + (o.est ? " · estimate" : "");
   if (c.saveView) {
     const p = c.series[0].pts.find((q) => q.year === yr), none = "transparent";
-    tip.appendChild(tipRow("var(--city)", fmtMoney(p.saved), "saved so far"));
+    tip.appendChild(tipRow("var(--city)", fmtMoney(p.saved), "saved so far" + (p.trend ? " · estimate" : "")));
     tip.appendChild(p.need == null ? tipRow("var(--series-2)", "–", "no home price")
       : tipRow("var(--series-2)", fmtMoney(p.need), `needed · ${Math.round(p.share * 100)}% of ${fmtMoney(p.price.v)}${note(p.price)}`));
     tip.appendChild(tipRow("var(--series-1)", fmtMoney(p.inc.v), incomeShort() + note(p.inc)));
