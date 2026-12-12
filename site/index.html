@@ -7,7 +7,7 @@
 <meta name="description" content="Explore how median income and housing costs have changed in Canadian cities.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="explore">
 <header class="topbar">
@@ -100,12 +100,18 @@
           <div id="chart" class="chart" tabindex="0" role="img"></div>
           <div id="tooltip" class="tooltip" hidden></div>
         </div>
+        <div id="trend-pick" class="trend-pick mortgage" hidden>
+          <span>Trend from</span>
+          <label class="num"><input id="win0" type="number" step="1" value="2010" aria-label="First year of the trend"></label>
+          <span>to</span>
+          <label class="num"><input id="win1" type="number" step="1" value="2020" aria-label="Last year of the trend"></label>
+        </div>
         <p id="chart-note" class="chart-note" hidden></p>
         <div id="starts" class="plot starts" hidden>
           <div class="chart-title">Years to save the down payment, by starting year</div>
           <div class="legend" aria-hidden="true">
             <span><i></i>Reached</span>
-            <span><i class="open"></i>Estimate, on the 2010–2020 trend</span>
+            <span><i class="open"></i><span id="trend-legend">Estimate, on the 2010–2020 trend</span></span>
             <span>Select a bar to start there</span>
           </div>
           <div id="chart2" class="chart" role="img"></div>
@@ -125,6 +131,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

@@ -137,6 +137,9 @@ button { cursor: pointer; }
 .view-toggle { display: inline-flex; background: var(--grid); border-radius: 999px; padding: 4px; }
 .view-solo { border: none; background: var(--grid); border-radius: 999px; padding: 9px 16px; font-size: 0.86rem; font-weight: 700; color: var(--text-secondary); }
 .view-solo[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.trend-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-weight: 600; }
+.trend-pick[hidden] { display: none; }
+.trend-pick .num input { width: 5.6em; }
 .view-solos { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .view-solo:disabled { opacity: 0.4; }
 .view-solo:focus-visible { outline: 2px solid var(--city); outline-offset: 2px; }

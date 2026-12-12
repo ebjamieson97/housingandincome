@@ -64,6 +64,7 @@ const state = {
   rent: null, rentSub: null, buy: null, buySub: null, // what the "save" view rents and buys
   keep: 100, // percent of income left after rent that is saved
   ret: 0, // annual return on savings, percent
+  win0: 2010, win1: 2020, // years the time-to-save estimates take their trends from
   saveAge: "15 years and over", // age group in the time-to-save view: all ages unless changed
 };
 
@@ -217,6 +218,7 @@ function writeHash() {
     p.set("down", state.down);
     if (state.keep !== 100) p.set("keep", state.keep);
     if (state.ret) p.set("ret", state.ret);
+    if (state.win0 !== 2010 || state.win1 !== 2020) { p.set("from", state.win0); p.set("to", state.win1); }
     if (state.saveAge !== "15 years and over") p.set("sage", state.saveAge);
     for (const k of ["rent", "rentSub", "buy", "buySub"]) if (state[k]) p.set(k, state[k]);
   }
@@ -239,6 +241,7 @@ function readHash() {
   if (["index", "ratio", "tax", "save"].includes(p.get("view"))) state.view = p.get("view");
   for (const k of ["rent", "rentSub", "buy", "buySub"]) if (p.get(k)) state[k] = p.get(k);
   if (Number(p.get("keep")) >= 1 && Number(p.get("keep")) <= 100) state.keep = Number(p.get("keep"));
+  if (Number(p.get("from")) > 1900 && Number(p.get("to")) > Number(p.get("from"))) { state.win0 = Number(p.get("from")); state.win1 = Number(p.get("to")); }
   if (Number(p.get("ret")) > 0 && Number(p.get("ret")) <= 30) state.ret = Number(p.get("ret"));
 }
 
@@ -336,6 +339,17 @@ function initControls() {
     render();
   });
   $("close").addEventListener("click", () => { state.city = null; render(); });
+  // The two ends of the trend window keep at least a year between them.
+  $("win0").addEventListener("change", (e) => {
+    state.win0 = Math.round(Number(e.target.value)) || 2010;
+    state.win1 = Math.max(trendWin[1], state.win0 + 1);
+    render();
+  });
+  $("win1").addEventListener("change", (e) => {
+    state.win1 = Math.round(Number(e.target.value)) || 2020;
+    state.win0 = Math.min(trendWin[0], state.win1 - 1);
+    render();
+  });
   for (const v of VIEWS) {
     $("view-" + v).addEventListener("click", () => { state.view = v; render(); });
   }
@@ -452,7 +466,7 @@ function render() {
   $("city-badge").innerHTML = glyphSvg(city.id);
   syncControls();
   for (const v of VIEWS) $("view-" + v).setAttribute("aria-pressed", String(state.view === v));
-  $("starts").hidden = true;
+  $("starts").hidden = $("trend-pick").hidden = true;
   if (state.view === "save") { renderSave(); return; }
 
   const inc = incomeSeries();
@@ -572,13 +586,23 @@ function savePath(s, inc, rent, price) {
   }
   return out;
 }
-// A series carried past its last year on a straight line: the least-squares slope of its years 2010 to 2020
-// (its last eleven if it has fewer than two of those), continued from the last actual value.
+// The years the trends are taken from: the window entered, kept inside the years that income, rent and the
+// home price all have. Returns those limits.
+let trendWin = [2010, 2020];
+const winRange = () => trendWin.join("–");
+function setTrendWin(...maps) {
+  const lo = Math.max(...maps.map((m) => Math.min(...m.keys()))), hi = Math.min(...maps.map((m) => Math.max(...m.keys())));
+  const a = Math.min(Math.max(state.win0, lo), Math.max(lo, hi - 1));
+  trendWin = [a, Math.min(Math.max(state.win1, a + 1), Math.max(a + 1, hi))];
+  return [lo, hi];
+}
+// A series carried past its last year on a straight line: the least-squares slope of its years in the chosen
+// window (its last ten if it has fewer than two of those), continued from the last actual value.
 // Every starting year gets the same future this way.
 function trend(m) {
   const ys = [...m.keys()].sort((a, b) => a - b), last = ys[ys.length - 1];
-  let fit = ys.filter((y) => y >= 2010 && y <= 2020);
-  if (fit.length < 2) fit = ys.filter((y) => y >= last - 10);
+  let fit = ys.filter((y) => y >= trendWin[0] && y <= trendWin[1]);
+  if (fit.length < 2) fit = ys.filter((y) => y > last - 10);
   const mx = fit.reduce((s, y) => s + y, 0) / fit.length, my = fit.reduce((s, y) => s + m.get(y).v, 0) / fit.length;
   const den = fit.reduce((s, y) => s + (y - mx) ** 2, 0);
   const slope = den ? fit.reduce((s, y) => s + (y - mx) * (m.get(y).v - my), 0) / den : 0;
@@ -624,6 +648,7 @@ function renderSave() {
   writeHash();
   if (isEst(b)) $("chart-note").textContent = saveNote + " " + estNote(years.find((y) => y > b && !isEst(y)));
 
+  const [lo, hi] = setTrendWin(inc, rent, price);
   const path = savePath(b, inc, rent, price), all = path.pts;
   const lastP = all.findLast((p) => !p.trend && p.need != null); // last year with actual figures and a home price
   const hit = lastP ? path.hit : null, real = hit && !hit.trend;
@@ -633,7 +658,16 @@ function renderSave() {
   const pts = all.filter((p) => p.year <= stop);
   const now = real ? hit : lastP || pts[pts.length - 1]; // the tiles stay on actual figures
   const yrs = (n) => n + (n === 1 ? " year" : " years");
-  if (hit && !real) $("chart-note").textContent += " Dashed: estimates, with income, rent and the home price continued on their 2010–2020 trend.";
+  if (hit && !real) $("chart-note").textContent += ` Dashed: estimates, with income, rent and the home price continued on their ${winRange()} trend.`;
+  // The window can be changed only where the answer rests on it.
+  $("trend-pick").hidden = !lastP || !!real;
+  $("win0").value = trendWin[0];
+  $("win1").value = trendWin[1];
+  $("win0").min = lo;
+  $("win0").max = trendWin[1] - 1;
+  $("win1").min = trendWin[0] + 1;
+  $("win1").max = Math.max(hi, trendWin[1]);
+  $("trend-legend").textContent = `Estimate, on the ${winRange()} trend`;
   tiles.append(
     !lastP ? tile("Time to save", "var(--city)", "–", `no price from ${b} on`)
       : real ? tile("Time to save", "var(--city)", yrs(hit.year - b + 1), `${b} → ${hit.year}`)
